@@ -57,7 +57,7 @@ if ! have jj; then
   rm -rf "$tmp"
 fi
 
-# --- jj, colocated with the git clone so the ship skill works ----------------
+# --- jj, colocated with the git clone so the ship-wine skill works ----------------
 branch=$(git branch --show-current)
 [ -d .jj ] || jj git init --colocate >/dev/null 2>&1
 # Track main and the session's branch on origin. A fresh clone leaves

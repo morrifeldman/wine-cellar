@@ -1,5 +1,5 @@
 ---
-name: ship
+name: ship-wine
 description: Use when a change is finished and ready to commit.
 ---
 
