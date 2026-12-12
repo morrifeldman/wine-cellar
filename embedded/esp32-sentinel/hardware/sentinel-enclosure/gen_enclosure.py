@@ -154,7 +154,11 @@ IN_R = CORNER_R + BOARD_CLEAR
 OUT_R = IN_R + WALL
 CX, CY = (IN_X0 + IN_X1) / 2, (IN_Y0 + IN_Y1) / 2
 IN_W, IN_H = IN_X1 - IN_X0, IN_Y1 - IN_Y0
-OUT_W, OUT_H = IN_W + 2 * WALL, IN_H + 2 * WALL
+# The OLED's wall is thicker so its screw pilots leave 1 mm behind them, the
+# MJF minimum; the extra goes outward, leaving every inside clearance alone.
+OLED_WALL = 2.0
+OUT_W, OUT_H = IN_W + 2 * WALL, IN_H + WALL + OLED_WALL
+OUT_CY = CY - (OLED_WALL - WALL) / 2
 
 # ---------------------------------------------------------------- USB opening
 # Bottom wall (board y = 63), wide enough for either devkit's plug. It runs up
@@ -233,8 +237,8 @@ def box(x0, y0, x1, y1, z0, z1):
     return at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
 
 
-def rounded_prism(w, h, r, z0, z1):
-    return at(CX, CY, z0) * extrude(RectangleRounded(w, h, r), z1 - z0)
+def rounded_prism(w, h, r, z0, z1, cy=CY):
+    return at(CX, cy, z0) * extrude(RectangleRounded(w, h, r), z1 - z0)
 
 
 def cylinder(x, y, d, z0, z1):
@@ -270,7 +274,7 @@ def oled_glass_keepout(y0, y1):
 # ---------------------------------------------------------------- parts
 
 def make_base():
-    shell = rounded_prism(OUT_W, OUT_H, OUT_R, 0, WALL_TOP_Z)
+    shell = rounded_prism(OUT_W, OUT_H, OUT_R, 0, WALL_TOP_Z, OUT_CY)
     shell = fillet(shell.edges().group_by(Axis.Z)[0], EDGE_FILLET)
     shell -= rounded_prism(IN_W, IN_H, IN_R, FLOOR, WALL_TOP_Z + 1)
     for x, y in HOLES:
@@ -294,7 +298,7 @@ def make_base():
         shell -= box(right_in, y - VENT_W / 2, right_out, y + VENT_W / 2, VENT_Z0, VENT_Z1)
 
     ww, wh = OLED_WINDOW
-    top_out, top_in = IN_Y0 - WALL - 1, IN_Y0 + 1
+    top_out, top_in = IN_Y0 - OLED_WALL - 1, IN_Y0 + 1
     shell -= box(OLED_CX - ww / 2, top_out, OLED_CX + ww / 2, top_in,
                  OLED_WINDOW_CZ - wh / 2, OLED_WINDOW_CZ + wh / 2)
     keepout = oled_glass_keepout(IN_Y0, OLED_FRONT_Y + 1)
@@ -310,7 +314,7 @@ def knockout(x, y, d):
 
 
 def make_lid():
-    lid = rounded_prism(OUT_W, OUT_H, OUT_R, LID_Z, LID_TOP_Z)
+    lid = rounded_prism(OUT_W, OUT_H, OUT_R, LID_Z, LID_TOP_Z, OUT_CY)
     lid = fillet(lid.edges().group_by(Axis.Z)[-1], LID_FILLET)
     lip_out = (IN_W - 2 * FIT, IN_H - 2 * FIT, IN_R - FIT)
     lip_in = (lip_out[0] - 2 * LIP_T, lip_out[1] - 2 * LIP_T, lip_out[2] - LIP_T)
@@ -583,7 +587,7 @@ def main():
     export_viewer(OUT / "viewer-base.html", [(base, shell)] + inside)
 
     assembled = [(base, shell), (lid, shell)] + inside
-    keep = at(OLED_CX - 100, CY, LID_TOP_Z / 2) * Box(200, OUT_H + 20, LID_TOP_Z + 20)
+    keep = at(OLED_CX - 100, OUT_CY, LID_TOP_Z / 2) * Box(200, OUT_H + 20, LID_TOP_Z + 20)
     render(OUT / "section-oled.png", assembled, f"Section at x={OLED_CX:.1f} through the OLED, seen from the right",
            elev=12, azim=0, section=keep)
     for cut_y, label in ((20.0, "devkit-j4"), (60.5, "usb")):
