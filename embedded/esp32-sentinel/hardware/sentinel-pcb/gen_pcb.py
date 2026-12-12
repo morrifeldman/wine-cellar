@@ -445,6 +445,11 @@ class Builder:
             x, y = unpt(pad.GetPosition())
             r = math.hypot(pcbnew.ToMM(pad.GetSize().x), pcbnew.ToMM(pad.GetSize().y)) / 2
             self.pad_circles.append((x, y, min(r, 1.0) + 0.2))
+        # Fab-layer text repeats what the silkscreen already says and lands on
+        # top of it in the 1:1 printout.
+        for item in [i for i in fp.GraphicalItems()
+                     if i.GetLayer() == pcbnew.F_Fab and isinstance(i, pcbnew.PCB_TEXT)]:
+            fp.Remove(item)
         for item in fp.GraphicalItems():
             if item.GetLayer() == pcbnew.F_SilkS and isinstance(item, pcbnew.PCB_SHAPE):
                 bb = item.GetBoundingBox()

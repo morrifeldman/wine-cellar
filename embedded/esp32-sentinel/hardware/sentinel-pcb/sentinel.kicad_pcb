@@ -267,17 +267,6 @@
 			(layer "F.Fab")
 			(uuid "91848862-d7b7-4e67-8f10-e9c79ae9fb71")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 5.08 0 0)
-			(layer "F.Fab")
-			(uuid "46747394-1742-495f-959e-dfa2ab2e0d88")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "1" thru_hole circle
 			(at 0 0)
 			(size 1.6 1.6)
@@ -387,17 +376,6 @@
 			(fill no)
 			(layer "F.CrtYd")
 			(uuid "268be77e-20ac-49bf-89ce-d4431bac9418")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
-			(layer "F.Fab")
-			(uuid "af5e099b-842b-4c52-8050-23b9374f1a1e")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "" np_thru_hole circle
 			(at 0 0)
@@ -534,17 +512,6 @@
 			(fill no)
 			(layer "F.Fab")
 			(uuid "2877467f-ef93-40c3-8e19-8a295f1fce50")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 5.08 0 0)
-			(layer "F.Fab")
-			(uuid "3b6a2db3-4411-40bf-9492-8dfbc01d8c8e")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "1" thru_hole circle
 			(at 0 0)
@@ -754,17 +721,6 @@
 			)
 			(layer "F.Fab")
 			(uuid "7c16c700-5d48-45c0-bf1f-be922de01fa3")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 0 6.35 0)
-			(layer "F.Fab")
-			(uuid "130defd1-40d4-42ad-ac3e-4330c898aac8")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "1" thru_hole rect
 			(at 0 0 270)
@@ -1021,17 +977,6 @@
 			(layer "F.Fab")
 			(uuid "48122b77-a23b-473f-9117-d4c39616e675")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 0 3.81 180)
-			(layer "F.Fab")
-			(uuid "ca27c788-b280-479f-a378-0bff9d47d4b4")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "1" thru_hole rect
 			(at 0 0 90)
 			(size 1.7 1.7)
@@ -1209,17 +1154,6 @@
 			(layer "F.Fab")
 			(uuid "1106efc5-db40-4083-9a1e-66593f9b280e")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 4.2 0 0)
-			(layer "F.Fab")
-			(uuid "b6cffccd-0a9a-4e00-ba44-58fe67c856e8")
-			(effects
-				(font
-					(size 0.42 0.42)
-					(thickness 0.06)
-				)
-			)
-		)
 		(pad "1" thru_hole roundrect
 			(at 0 0 270)
 			(size 1.85 1.85)
@@ -1385,28 +1319,6 @@
 			(fill no)
 			(layer "F.Fab")
 			(uuid "22fa7203-fa4a-4ac9-9092-28c2db32c9a8")
-		)
-		(fp_text user "ANTENNA"
-			(at 12.7 -3 0)
-			(layer "F.Fab")
-			(uuid "40b7045f-b212-47e5-bcd5-0186a4942395")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
-		(fp_text user "USB"
-			(at 12.7 43.58 0)
-			(layer "F.Fab")
-			(uuid "89256129-6e48-4143-b051-11a454cddaca")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "1" thru_hole rect
 			(at 0 0)
@@ -1869,17 +1781,6 @@
 			(layer "F.Fab")
 			(uuid "aebdf1e7-8bd6-4738-ab54-f4b08ce7f57a")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 5.08 0 270)
-			(layer "F.Fab")
-			(uuid "73514bde-b038-4793-9530-91b91e9ca82b")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "1" thru_hole circle
 			(at 0 0 270)
 			(size 1.6 1.6)
@@ -2089,17 +1990,6 @@
 			(layer "F.Fab")
 			(uuid "dad5328f-00e7-4b33-9205-1a065db038f8")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 0 6.35 180)
-			(layer "F.Fab")
-			(uuid "f41ea6a6-9ab2-458b-bba1-094b0594553d")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "1" thru_hole rect
 			(at 0 0 90)
 			(size 1.7 1.7)
@@ -2256,17 +2146,6 @@
 			(layer "F.CrtYd")
 			(uuid "e7ae704f-1d6b-4275-a977-32e92b639733")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
-			(layer "F.Fab")
-			(uuid "c60725c5-1ee8-4360-9d77-dbb0988d2f8d")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "" np_thru_hole circle
 			(at 0 0)
 			(size 3.2 3.2)
@@ -2352,17 +2231,6 @@
 			(fill no)
 			(layer "F.CrtYd")
 			(uuid "ec2c6714-0b9a-4945-b241-dfd8fe712aa3")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
-			(layer "F.Fab")
-			(uuid "ace4b663-ecbe-4716-9cad-65cc345364ee")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "" np_thru_hole circle
 			(at 0 0)
@@ -3670,17 +3538,6 @@
 			(layer "F.Fab")
 			(uuid "9dc1578f-eba5-451c-8ec3-6edfde9215f0")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 1 0 0)
-			(layer "F.Fab")
-			(uuid "77492a38-360e-4afa-8097-9421dc476588")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "1" thru_hole roundrect
 			(at 0 0)
 			(size 1.6 1.6)
@@ -3834,17 +3691,6 @@
 			(fill no)
 			(layer "F.Fab")
 			(uuid "dd516d13-0841-42b7-94f5-b4d38ab47b24")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 4.2 0 0)
-			(layer "F.Fab")
-			(uuid "e621d504-087a-45f4-9d69-2030d109b5f5")
-			(effects
-				(font
-					(size 0.42 0.42)
-					(thickness 0.06)
-				)
-			)
 		)
 		(pad "1" thru_hole roundrect
 			(at 0 0 270)
@@ -4000,17 +3846,6 @@
 			(fill no)
 			(layer "F.Fab")
 			(uuid "42813d31-2c88-42e3-b46f-8a5c5926e57a")
-		)
-		(fp_text user "ANTENNA"
-			(at 12.7 -3.18 0)
-			(layer "F.Fab")
-			(uuid "c64f4be5-0c3d-464f-b044-24110dbf837d")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "1" thru_hole rect
 			(at 0 0)
@@ -4509,17 +4344,6 @@
 			(layer "F.CrtYd")
 			(uuid "4b4f0dc7-19fd-43b9-bc03-70134049da0d")
 		)
-		(fp_text user "${REFERENCE}"
-			(at 0 0 0)
-			(layer "F.Fab")
-			(uuid "6306b950-80ee-4343-b2cf-229724fd0df9")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
 		(pad "" np_thru_hole circle
 			(at 0 0)
 			(size 3.2 3.2)
@@ -4648,17 +4472,6 @@
 			(fill no)
 			(layer "F.Fab")
 			(uuid "92ef9420-5d99-4a32-a9a5-d14f4a07e6fe")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 4.2 0 0)
-			(layer "F.Fab")
-			(uuid "2f10bd6c-44e4-4bb8-9e52-288ba9244178")
-			(effects
-				(font
-					(size 0.42 0.42)
-					(thickness 0.06)
-				)
-			)
 		)
 		(pad "1" thru_hole roundrect
 			(at 0 0 270)
@@ -4882,17 +4695,6 @@
 			)
 			(layer "F.Fab")
 			(uuid "47d548ee-e4d3-4bed-ae86-dcabcf96bffa")
-		)
-		(fp_text user "${REFERENCE}"
-			(at 0 5.08 0)
-			(layer "F.Fab")
-			(uuid "f13a427a-db67-4b66-ba11-ce3a50afb4b6")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
 		)
 		(pad "1" thru_hole rect
 			(at 0 0 270)
