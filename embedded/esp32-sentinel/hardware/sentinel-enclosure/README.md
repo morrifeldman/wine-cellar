@@ -40,8 +40,9 @@ notches only guide them.
 
 The lid's three knockouts (the two 14 mm light-sensor windows and the 6.5 mm
 RP-SMA hole) are rings cut from the underside: a 1.2 mm groove whose outer
-edge is the hole, leaving a 0.6 mm skin on top, so the lid looks plain until
-one is opened. Press the disc out from inside and tidy the edge with a knife.
+edge is the hole, leaving a 0.8 mm skin on top, so the lid looks plain until
+one is opened. Nylon is too tough to push out: run a hobby knife round the
+groove from inside, which guides the blade.
 In wet places, cover an opened light window with clear tape.
 
 The knockout in the lid's top-left corner is for a WROOM-32U devkit's external

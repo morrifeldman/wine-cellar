@@ -187,8 +187,10 @@ LID_VENT_Y = (BME[1] + 1.0, BME[3] - 1.0)
 
 # ---------------------------------------------------------------- lid knockouts
 # A ring groove from the underside that stops short of the top, so the lid
-# stays closed and plain until the disc inside is pressed out.
-KNOCKOUT_SKIN = 0.6
+# stays closed and plain until the disc inside is cut out. Tough PA12 tears
+# rather than snaps, so it takes a knife at any skin; 0.8 mm is JLC3DP's MJF
+# minimum wall and so avoids a thin-wall flag.
+KNOCKOUT_SKIN = 0.8
 KNOCKOUT_GROOVE = 1.2  # ring width; its outer diameter is the hole's
 
 # ---------------------------------------------------------------- light sensor windows
