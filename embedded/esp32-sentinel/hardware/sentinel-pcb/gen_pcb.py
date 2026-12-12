@@ -768,6 +768,10 @@ def stitch(b, zones, pitch=5.0, via_d=0.6, drill=0.3, margin=0.45):
     for ref in HOLES:
         holes.append(HOLES[ref])
     no_vias = [z.Outline() for z in b.board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias()]
+    # A via drilled through silkscreen leaves a gap in the ink, and JLCPCB's DFM flags each one.
+    silk = [d for d in b.board.GetDrawings() if d.GetLayer() == pcbnew.F_SilkS]
+    for fp in b.board.GetFootprints():
+        silk += [d for d in [fp.Reference(), *fp.GraphicalItems()] if d.GetLayer() == pcbnew.F_SilkS]
     added = 0
     y = TOP + pitch / 2 + 1.0
     while y < H:
@@ -775,7 +779,8 @@ def stitch(b, zones, pitch=5.0, via_d=0.6, drill=0.3, margin=0.45):
         while x < W:
             inside = all(f.Contains(pt(x + dx, y + dy)) for f in fills for dx, dy in [(0, 0)] + ring)
             far_from_holes = all(math.dist((x, y), h) > 2.2 for h in holes)
-            clear = not any(o.Collide(pt(x, y), mm(via_d / 2 + 0.1)) for o in no_vias)
+            clear = (not any(o.Collide(pt(x, y), mm(via_d / 2 + 0.1)) for o in no_vias)
+                     and not any(d.HitTest(pt(x, y), mm(via_d / 2 + 0.2)) for d in silk))
             if inside and far_from_holes and clear:
                 v = pcbnew.PCB_VIA(b.board)
                 v.SetPosition(pt(x, y))
