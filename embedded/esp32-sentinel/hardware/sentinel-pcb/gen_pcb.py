@@ -578,10 +578,10 @@ def place_others(b):
     for ref in ("R2", "R3"):
         p = b.pads_xy(ref)
         b.set_ref(ref, (p["1"][0] + 5.08, p["1"][1]))
-        b.text("4.7k", (p["2"][0] + 2.2, p["2"][1]), justify="left")
+        b.text("DNP", (p["2"][0] + 2.2, p["2"][1]), justify="left")
     p = b.pads_xy("C1")
     b.set_ref("C1", (p["2"][0] + 4.3, p["2"][1]))
-    b.text("I²C pull-ups (optional)", (46.5, 31.3), justify="left")
+    b.text("I²C pull-ups", (46.5, 31.3), justify="left")
     for ref, xy in HOLES.items():
         b.place(ref, xy, angle=0)
         b.set_ref(ref, xy, visible=False)

@@ -6295,7 +6295,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "I²C pull-ups (optional)"
+	(gr_text "I²C pull-ups"
 		(at 76.5 61.3 0)
 		(layer "F.SilkS")
 		(uuid "2c21130b-b7b7-401d-a8fb-bf73d4d12f2d")
@@ -6307,7 +6307,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "4.7k"
+	(gr_text "DNP"
 		(at 91.36 64 0)
 		(layer "F.SilkS")
 		(uuid "01686dcd-77cb-4b2e-8b6a-b3ceb63cfe72")
@@ -6319,7 +6319,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "4.7k"
+	(gr_text "DNP"
 		(at 91.36 68.5 0)
 		(layer "F.SilkS")
 		(uuid "dcf8be04-6452-4a8a-abba-7005f7ffdb39")
