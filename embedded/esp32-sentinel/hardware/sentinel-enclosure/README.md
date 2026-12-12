@@ -2,9 +2,10 @@
 
 A two-part case for the sentinel carrier board (`../sentinel-pcb`): a base tub
 and a flat lid, for 3D printing. It sits loose on a shelf. The OLED mounts
-inside the right-hand wall (the board's x = 97 side), beyond the board's edge,
-and shows through a window in it. The lid has windows over the two light
-sensors and vents over the BME280. The base also has the USB opening, notches
+inside the antenna-end wall (the board's top edge, opposite the USB end),
+beyond the board's edge and right of the devkit, and shows through a window in
+it. The lid has windows over the two light sensors, vents over the BME280, and
+a knockout for an RP-SMA antenna bulkhead. The base also has the USB opening, notches
 for the three DS18B20 cables, and side vents near the BME280.
 
 `gen_enclosure.py` builds both parts with build123d from the board's own
@@ -21,12 +22,12 @@ From the bottom, at each of the board's four M3 holes:
 5. The lid, resting on the standoff tops
 6. PM3×6 nylon pan screw, down through the lid (heads stay proud)
 
-The OLED screws to four bosses on the inside of the right wall with M2×4
+The OLED screws to four bosses on the inside of the antenna-end wall with M2×4
 self-tapping screws, display facing out. Its header edge goes at the top, which
 puts the yellow band of a two-colour module on top. The header pins point into
 the case and take a Dupont cable; about 25 mm inward from the OLED at header
-height is kept clear for the housings and the wires' bend, and runs between the
-two light sensors' windows. At the board end, fit J2 with a right-angle male
+height is kept clear for the housings and the wires' bend. It runs straight in
+over J2, clear of the devkit and the light sensors. At the board end, fit J2 with a right-angle male
 header or solder the wires to its pads: a vertical header plus a Dupont housing
 stands about 23 mm tall, more than the 20 mm under the lid.
 
@@ -36,6 +37,12 @@ from below. Then screw the OLED to the wall (its header pins overhang the
 board's edge, so the board can't go in after it) and plug in its cable. The zip
 ties through the board's slots are the DS18B20 cables' strain relief; the
 notches only guide them.
+
+The knockout in the lid's top-left corner is for a WROOM-32U devkit's external
+antenna: a U.FL pigtail to a 1/4"-36 RP-SMA bulkhead. The 6.5 mm hole is closed
+by a 0.6 mm skin on top; push it out with a screwdriver if you need it. Below
+it is a 12 mm flat for the nut and washer, with 12 mm of free space under the
+lid for the bulkhead's body.
 
 ## Measured, and still to measure
 

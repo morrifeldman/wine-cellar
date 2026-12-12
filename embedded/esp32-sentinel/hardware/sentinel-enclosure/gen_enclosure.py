@@ -38,6 +38,8 @@ BREAKOUTS = {
     "J3": dict(name="VEML7700", along=16.6, depth=16.7, pin1=(87.4 + 2 * G, 32.0), row=(-1, 0), pins=5),
     "J1": dict(name="BME280", along=15.3, depth=11.4, pin1=(70.0 - 2.5 * G, 51.0), row=(1, 0), pins=6),
 }
+NOTCH = (21.0, 41.0, DEV_Y + 3.5)  # antenna notch: x from, x to, y of its floor
+NOTCH_X1 = NOTCH[1]
 DS_CENTRES = {"J5": 15.5, "J6": 27.5, "J7": 39.5}
 HOLES = [(5.0, TOP + 5.0), (W - 5.0, TOP + 5.0), (5.0, H - 5.0), (W - 5.0, H - 5.0)]
 BOARD_T = 1.6
@@ -117,12 +119,12 @@ LIP_T = 1.5
 LIP_DEPTH = 3.0
 
 # ---------------------------------------------------------------- OLED module (measured)
-# Display facing out through a window in the right-hand (x = W) wall, PCB
-# inside on M2 self-tappers into bosses. Its 4-pin header edge goes at the
+# Display facing out through a window in the top-edge wall (board y = TOP, the
+# antenna end), PCB inside on M2 self-tappers into bosses. Its 4-pin header edge goes at the
 # top, which keeps a two-colour module's yellow band on top; the pins point
 # into the case and take a Dupont cable.
-OLED_W, OLED_H = BREAKOUTS["J2"]["along"], BREAKOUTS["J2"]["depth"]  # along y, along z
-OLED_HOLE_DY, OLED_HOLE_DZ = 24.0, 24.0  # centred on the PCB
+OLED_W, OLED_H = BREAKOUTS["J2"]["along"], BREAKOUTS["J2"]["depth"]  # along x, along z
+OLED_HOLE_DX, OLED_HOLE_DZ = 24.0, 24.0  # centred on the PCB
 OLED_PCB_T = 1.2
 OLED_GLASS_T = 1.4  # glass and its tape, proud of the OLED PCB face (2.6 mm measured overall)
 OLED_GLASS = (26.8, 19.3)
@@ -135,7 +137,7 @@ OLED_PILOT_D = 1.7
 OLED_PILOT_INTO_WALL = 1.0
 OLED_BOSS_H = OLED_GLASS_T + 0.3
 OLED_FRONT_JOINTS = 1.0  # header solder joints on the display side, along the top edge
-OLED_BOARD_CLEAR = 1.0  # OLED PCB back to the board's right edge
+OLED_BOARD_CLEAR = 1.0  # OLED PCB back to the board's top edge
 OLED_PINS = BREAKOUTS["J2"]["pins"]
 
 # Dupont: header plastic, then a female housing over each pin, then the wires'
@@ -144,10 +146,10 @@ DUPONT_SQ = 2.6
 DUPONT_REACH = 25.0  # inward from the OLED PCB
 
 # ---------------------------------------------------------------- outline
-# The right wall stands off the board far enough for the whole OLED stack to
-# sit beyond the board's edge, so it can run from the floor to the lid.
-IN_X0, IN_X1 = -BOARD_CLEAR, W + OLED_BOARD_CLEAR + OLED_PCB_T + OLED_BOSS_H
-IN_Y0, IN_Y1 = TOP - BOARD_CLEAR, H + BOARD_CLEAR  # board y
+# The top-edge wall stands off the board far enough for the whole OLED stack
+# to sit beyond the board's edge, so it can run from the floor to the lid.
+IN_X0, IN_X1 = -BOARD_CLEAR, W + BOARD_CLEAR
+IN_Y0, IN_Y1 = TOP - OLED_BOARD_CLEAR - OLED_PCB_T - OLED_BOSS_H, H + BOARD_CLEAR  # board y
 IN_R = CORNER_R + BOARD_CLEAR
 OUT_R = IN_R + WALL
 CX, CY = (IN_X0 + IN_X1) / 2, (IN_Y0 + IN_Y1) / 2
@@ -179,7 +181,7 @@ VENT_W = 1.6
 VENT_PITCH = 4.0
 VENT_Z0, VENT_Z1 = BOARD_TOP_Z - 4.0, BOARD_TOP_Z + 10.0
 BOTTOM_VENT_XS = [BME[0] - 2 + i * VENT_PITCH for i in range(6)]
-RIGHT_VENT_YS = [44.0 + i * VENT_PITCH for i in range(3)]  # board y; between the OLED and H4's standoff
+RIGHT_VENT_YS = [44.0 + i * VENT_PITCH for i in range(3)]  # board y; beside the BME280, clear of H4's standoff
 LID_VENT_XS = [BME[0] + 1.5 + i * VENT_PITCH for i in range(4)]
 LID_VENT_Y = (BME[1] + 1.0, BME[3] - 1.0)
 
@@ -188,15 +190,27 @@ LIGHT_WINDOW_D = 14.0
 LIGHT_CHAMFER = 0.8
 LIGHT_SENSORS = {ref: centre(breakout_body(ref)) for ref in ("J4", "J3")}
 
+# ---------------------------------------------------------------- RP-SMA knockout
+# For a WROOM-32U devkit's external antenna: a 1/4"-36 RP-SMA bulkhead through
+# the lid, its hole left closed by a skin on top until knocked out. In the
+# top-left corner, between the M3 column, the left lip and the devkit, with
+# a flat landing below for the nut and room for the bulkhead's body.
+RPSMA_XY = (7.5, 10.0)
+RPSMA_D = 6.5
+RPSMA_SKIN = 0.6
+RPSMA_LANDING_D = 12.0
+RPSMA_BODY_DEPTH = 12.0
+
 # ---------------------------------------------------------------- OLED placement
-# Its header's wires should run between the light sensors' view cones.
-OLED_CY = (LIGHT_SENSORS["J4"][1] + LIGHT_SENSORS["J3"][1]) / 2
+# Over the empty J2 area, right of the devkit and its antenna notch, so its
+# Dupont cable runs straight in over J2 and away from the light sensors.
+OLED_CX = 64.0
 # Centred between the floor and the lid's lip, which runs along this wall too.
 OLED_Z0 = (FLOOR + LID_Z - LIP_DEPTH - OLED_H) / 2
 OLED_Z1 = OLED_Z0 + OLED_H
 OLED_CZ = (OLED_Z0 + OLED_Z1) / 2
-OLED_FRONT_X = IN_X1 - OLED_BOSS_H
-OLED_BACK_X = OLED_FRONT_X - OLED_PCB_T
+OLED_FRONT_Y = IN_Y0 + OLED_BOSS_H  # board y grows inward from this wall
+OLED_BACK_Y = OLED_FRONT_Y + OLED_PCB_T
 OLED_PIN_Z = OLED_Z1 - PIN_INSET
 OLED_GLASS_Z1 = OLED_Z1 - OLED_GLASS_FROM_PIN_EDGE
 OLED_WINDOW = (OLED_GLASS[0] - 2 * OLED_WINDOW_INSET, OLED_DISPLAY_H - 2 * OLED_WINDOW_INSET)
@@ -225,21 +239,25 @@ def x_cylinder(x0, x1, y, z, d):
     return at((x0 + x1) / 2, y, z) * Rot(0, 90, 0) * Cylinder(d / 2, x1 - x0)
 
 
+def y_cylinder(y0, y1, x, z, d):
+    return at(x, (y0 + y1) / 2, z) * Rot(90, 0, 0) * Cylinder(d / 2, y1 - y0)
+
+
 def hex_prism(x, y, af, z0, z1):
     return at(x, y, z0) * extrude(RegularPolygon(af / 2, 6, major_radius=False), z1 - z0)
 
 
 def oled_holes():
-    """(board y, z) of the OLED's mounting holes."""
-    for sy in (-1, 1):
+    """(x, z) of the OLED's mounting holes."""
+    for sx in (-1, 1):
         for sz in (-1, 1):
-            yield OLED_CY + sy * OLED_HOLE_DY / 2, OLED_CZ + sz * OLED_HOLE_DZ / 2
+            yield OLED_CX + sx * OLED_HOLE_DX / 2, OLED_CZ + sz * OLED_HOLE_DZ / 2
 
 
-def oled_glass_keepout(x0, x1):
-    """The glass's outline, grown by OLED_GLASS_CLEAR, as a slab from x0 to x1."""
+def oled_glass_keepout(y0, y1):
+    """The glass's outline, grown by OLED_GLASS_CLEAR, as a slab from board y0 to y1."""
     c, (gw, gh) = OLED_GLASS_CLEAR, OLED_GLASS
-    return box(x0, OLED_CY - gw / 2 - c, x1, OLED_CY + gw / 2 + c,
+    return box(OLED_CX - gw / 2 - c, y0, OLED_CX + gw / 2 + c, y1,
                OLED_GLASS_Z1 - gh - c, OLED_GLASS_Z1 + c)
 
 
@@ -270,12 +288,13 @@ def make_base():
         shell -= box(right_in, y - VENT_W / 2, right_out, y + VENT_W / 2, VENT_Z0, VENT_Z1)
 
     ww, wh = OLED_WINDOW
-    shell -= box(right_in, OLED_CY - ww / 2, right_out, OLED_CY + ww / 2,
+    top_out, top_in = IN_Y0 - WALL - 1, IN_Y0 + 1
+    shell -= box(OLED_CX - ww / 2, top_out, OLED_CX + ww / 2, top_in,
                  OLED_WINDOW_CZ - wh / 2, OLED_WINDOW_CZ + wh / 2)
-    keepout = oled_glass_keepout(OLED_FRONT_X - 1, IN_X1)
-    for y, z in oled_holes():
-        shell += x_cylinder(OLED_FRONT_X, IN_X1 + 0.01, y, z, OLED_BOSS_D) - keepout
-        shell -= x_cylinder(OLED_FRONT_X - 1, IN_X1 + OLED_PILOT_INTO_WALL, y, z, OLED_PILOT_D)
+    keepout = oled_glass_keepout(IN_Y0, OLED_FRONT_Y + 1)
+    for x, z in oled_holes():
+        shell += y_cylinder(IN_Y0 - 0.01, OLED_FRONT_Y, x, z, OLED_BOSS_D) - keepout
+        shell -= y_cylinder(IN_Y0 - OLED_PILOT_INTO_WALL, OLED_FRONT_Y + 1, x, z, OLED_PILOT_D)
     return shell
 
 
@@ -300,6 +319,7 @@ def make_lid():
 
     for x in LID_VENT_XS:
         lid -= box(x - VENT_W / 2, LID_VENT_Y[0], x + VENT_W / 2, LID_VENT_Y[1], LID_Z - 1, LID_TOP_Z + 1)
+    lid -= cylinder(*RPSMA_XY, RPSMA_D, LID_Z - 1, LID_TOP_Z - RPSMA_SKIN)
     return lid
 
 
@@ -311,12 +331,12 @@ def make_mockups():
     parts["devkit"] = box(x0, y0, x1, y1, BOARD_TOP_Z, DEVKIT_TOP_Z)
     parts["usb plug"] = box(U1_CX - USB_PLUG_W / 2, U1_USB_TIP, U1_CX + USB_PLUG_W / 2, H + 25,
                             USB_Z - USB_PLUG_H / 2, USB_Z + USB_PLUG_H / 2)
-    oled = box(OLED_BACK_X, OLED_CY - OLED_W / 2, OLED_FRONT_X, OLED_CY + OLED_W / 2, OLED_Z0, OLED_Z1)
-    oled += box(OLED_FRONT_X, OLED_CY - OLED_GLASS[0] / 2, OLED_FRONT_X + OLED_GLASS_T,
-                OLED_CY + OLED_GLASS[0] / 2, OLED_GLASS_Z1 - OLED_GLASS[1], OLED_GLASS_Z1)
+    oled = box(OLED_CX - OLED_W / 2, OLED_FRONT_Y, OLED_CX + OLED_W / 2, OLED_BACK_Y, OLED_Z0, OLED_Z1)
+    oled += box(OLED_CX - OLED_GLASS[0] / 2, OLED_FRONT_Y - OLED_GLASS_T, OLED_CX + OLED_GLASS[0] / 2,
+                OLED_FRONT_Y, OLED_GLASS_Z1 - OLED_GLASS[1], OLED_GLASS_Z1)
     parts["oled"] = oled
     hw = OLED_PINS * G / 2
-    parts["oled dupont"] = box(OLED_BACK_X - DUPONT_REACH, OLED_CY - hw, OLED_BACK_X, OLED_CY + hw,
+    parts["oled dupont"] = box(OLED_CX - hw, OLED_BACK_Y, OLED_CX + hw, OLED_BACK_Y + DUPONT_REACH,
                                OLED_PIN_Z - DUPONT_SQ / 2, OLED_PIN_Z + DUPONT_SQ / 2)
     for ref in ("J1", "J3", "J4"):
         parts[ref] = box(*breakout_body(ref), BREAKOUT_TOP_Z - 1.6, BREAKOUT_TOP_Z)
@@ -351,21 +371,33 @@ def check(base, lid, mock):
     plug = mock["usb plug"]
     print(f"  usb plug x base: {(base & plug).volume:.2f}   usb plug x lid: {(lid & plug).volume:.2f}")
     for ref, cone in light_cones().items():
-        for name in ("oled", "oled dupont", "devkit"):
+        for name in ("oled", "oled dupont"):
             v = (cone & mock[name]).volume
             print(f"  {ref} view cone x {name}: {v:.2f}")
 
+    below = cylinder(*RPSMA_XY, RPSMA_LANDING_D, LID_Z - RPSMA_BODY_DEPTH, LID_Z - 0.01)
+    hits = {name: sum((below & s).volume for s in (p if isinstance(p, list) else [p])) for name, p in mock.items()}
+    hits["lid"], hits["base"] = (lid & below).volume, (base & below).volume
+    x, y = RPSMA_XY
+    r = RPSMA_LANDING_D / 2
+    h1 = min(HOLES, key=lambda h: math.dist(h, RPSMA_XY))
+    print(f"\nRP-SMA knockout at board ({x}, {y}), {RPSMA_LANDING_D} mm landing x {RPSMA_BODY_DEPTH} mm deep: "
+          f"overlaps {', '.join(n for n, v in hits.items() if v > 1e-3) or 'nothing'}")
+    print(f"  landing edge to: devkit {min(U1_BOX[0], U2_BOX[0]) - (x + r):.1f}, "
+          f"lip {x - r - (IN_X0 + FIT + LIP_T):.1f}, M3 column {math.dist(h1, RPSMA_XY) - r - STANDOFF_AF / math.sqrt(3):.1f}, "
+          f"lid screw head {math.dist(h1, RPSMA_XY) - RPSMA_D / 2 - SCREW_HEAD_D / 2:.1f} (hole edge, on top)")
+
     print("\nOLED bosses to the glass edge:")
-    keepout = oled_glass_keepout(OLED_FRONT_X - 1, IN_X1)
-    for y, z in oled_holes():
-        dy = max(abs(y - OLED_CY) - OLED_GLASS[0] / 2, 0)
+    keepout = oled_glass_keepout(IN_Y0, OLED_FRONT_Y + 1)
+    for x, z in oled_holes():
+        dx = max(abs(x - OLED_CX) - OLED_GLASS[0] / 2, 0)
         dz = max(OLED_GLASS_Z1 - OLED_GLASS[1] - z, z - OLED_GLASS_Z1, 0)
-        gap = math.hypot(dy, dz) - OLED_BOSS_D / 2
-        boss = x_cylinder(OLED_FRONT_X, IN_X1, y, z, OLED_BOSS_D)
+        gap = math.hypot(dx, dz) - OLED_BOSS_D / 2
+        boss = y_cylinder(IN_Y0, OLED_FRONT_Y, x, z, OLED_BOSS_D)
         cut = (boss & keepout).volume > 1e-6
         # A flat's distance from the hole centre leaves this much around the pilot.
         pilot_wall = (dz - OLED_GLASS_CLEAR if cut else OLED_BOSS_D / 2) - OLED_PILOT_D / 2
-        print(f"  boss at (y {y:.1f}, z {z:.1f}): {max(gap, OLED_GLASS_CLEAR) if cut else gap:.2f} mm"
+        print(f"  boss at (x {x:.1f}, z {z:.1f}): {max(gap, OLED_GLASS_CLEAR) if cut else gap:.2f} mm"
               f"{' (flattened)' if cut else ''}, pilot wall {pilot_wall:.2f} mm at its thinnest")
 
     devkit_x1 = max(U1_BOX[2], U2_BOX[2])
@@ -377,21 +409,24 @@ def check(base, lid, mock):
           f"pin tails {BOARD_BOTTOM_Z - PIN_TAIL - PAD_TOP_Z:.1f} above pads; lid {LID_Z - BOARD_TOP_Z:.1f} above")
     print(f"  wall               {WALL}, floor {FLOOR}, lid {LID_T} mm; wall top z={WALL_TOP_Z:.1f}")
     print(f"  devkit top         z={DEVKIT_TOP_Z:.1f}: {LID_Z - DEVKIT_TOP_Z:.1f} below lid")
-    print(f"  OLED               z={OLED_Z0:.1f}..{OLED_Z1:.1f}, board y={OLED_CY - OLED_W / 2:.1f}.."
-          f"{OLED_CY + OLED_W / 2:.1f}, PCB x={OLED_BACK_X:.1f}..{OLED_FRONT_X:.1f}; "
-          f"{OLED_BACK_X - W:.1f} beyond the board edge, {OLED_Z0 - FLOOR:.1f} above the floor, "
+    ox0, ox1 = OLED_CX - OLED_W / 2, OLED_CX + OLED_W / 2
+    print(f"  OLED               z={OLED_Z0:.1f}..{OLED_Z1:.1f}, x={ox0:.1f}..{ox1:.1f}, "
+          f"PCB board y={OLED_FRONT_Y:.1f}..{OLED_BACK_Y:.1f}; "
+          f"{TOP - OLED_BACK_Y:.1f} beyond the board edge, {OLED_Z0 - FLOOR:.1f} above the floor, "
           f"{LID_Z - LIP_DEPTH - OLED_Z1:.1f} below the lid's lip")
+    sx0 = max(x for x, y in HOLES if x < W / 2) + STANDOFF_AF / math.sqrt(3)
+    sx1 = min(x for x, y in HOLES if x > W / 2) - STANDOFF_AF / math.sqrt(3)
+    print(f"  OLED along x       {ox0 - devkit_x1:.1f} right of the devkit, {ox0 - NOTCH_X1:.1f} right of the "
+          f"antenna notch, {ox0 - sx0:.1f} / {sx1 - ox1:.1f} from the M3 columns")
     print(f"  OLED joints        {OLED_BOSS_H - OLED_FRONT_JOINTS:.1f} mm from the wall's inner face; "
           f"glass {OLED_BOSS_H - OLED_GLASS_T:.1f} mm")
     print(f"  OLED window        {OLED_WINDOW[0]:.1f} x {OLED_WINDOW[1]:.1f} mm, z={OLED_WINDOW_CZ - OLED_WINDOW[1] / 2:.1f}.."
           f"{OLED_WINDOW_CZ + OLED_WINDOW[1] / 2:.1f}")
-    sy0 = max(y for x, y in HOLES if y < H / 2) + STANDOFF_AF / math.sqrt(3)
-    sy1 = min(y for x, y in HOLES if y > H / 2) - STANDOFF_AF / math.sqrt(3)
-    print(f"  OLED vs M3 columns {OLED_CY - OLED_W / 2 - sy0:.1f} / {sy1 - (OLED_CY + OLED_W / 2):.1f} mm along the wall")
-    print(f"  OLED Dupont        pins z={OLED_PIN_Z:.1f}, envelope x={OLED_BACK_X - DUPONT_REACH:.1f}..{OLED_BACK_X:.1f}, "
-          f"y={OLED_CY - hw:.1f}..{OLED_CY + hw:.1f}: {LID_Z - OLED_PIN_Z - DUPONT_SQ / 2:.1f} below lid, "
-          f"{OLED_PIN_Z - DUPONT_SQ / 2 - BREAKOUT_TOP_Z:.1f} above J3/J4, "
-          f"{OLED_BACK_X - DUPONT_REACH - devkit_x1:.1f} right of the devkit")
+    near_x = min(x - LIGHT_WINDOW_D / 2 for x, _ in LIGHT_SENSORS.values())
+    print(f"  OLED Dupont        pins z={OLED_PIN_Z:.1f}, envelope x={OLED_CX - hw:.1f}..{OLED_CX + hw:.1f}, "
+          f"board y={OLED_BACK_Y:.1f}..{OLED_BACK_Y + DUPONT_REACH:.1f}: "
+          f"{LID_Z - OLED_PIN_Z - DUPONT_SQ / 2:.1f} below lid, {OLED_CX - hw - devkit_x1:.1f} right of the devkit, "
+          f"{near_x - (OLED_CX + hw):.1f} left of the nearest light window's edge")
     print(f"  USB opening        x={USB_CX - USB_W / 2:.1f}..{USB_CX + USB_W / 2:.1f} "
           f"(board x), z={USB_Z0:.1f}..wall top; receptacle centre est. z={USB_Z:.1f}, "
           f"plug top z={USB_Z + USB_PLUG_H / 2:.1f}")
@@ -524,7 +559,7 @@ def main():
     shell = "#7a1f2b"
     render(OUT / "base.png", [(base, shell)], "Base", elev=35, azim=-60)
     render(OUT / "base-left.png", [(base, shell)], "Base: DS18B20 cable exits and USB", elev=20, azim=-140)
-    render(OUT / "base-right.png", [(base, shell)], "Base: OLED window, vents and USB", elev=20, azim=-35)
+    render(OUT / "base-oled.png", [(base, shell)], "Base: OLED window in the antenna-end wall", elev=20, azim=55)
     render(OUT / "lid-top.png", [(lid, shell)], "Lid, top", elev=40, azim=-60)
     render(OUT / "lid-underside.png", [(Rot(180, 0, 0) * lid, shell)], "Lid, underside", elev=40, azim=-60)
 
@@ -540,7 +575,10 @@ def main():
     export_viewer(OUT / "viewer-base.html", [(base, shell)] + inside)
 
     assembled = [(base, shell), (lid, shell)] + inside
-    for cut_y, label in ((OLED_CY, "oled"), (20.0, "devkit-j4"), (60.5, "usb")):
+    keep = at(OLED_CX - 100, CY, LID_TOP_Z / 2) * Box(200, OUT_H + 20, LID_TOP_Z + 20)
+    render(OUT / "section-oled.png", assembled, f"Section at x={OLED_CX:.1f} through the OLED, seen from the right",
+           elev=12, azim=0, section=keep)
+    for cut_y, label in ((20.0, "devkit-j4"), (60.5, "usb")):
         keep = at(CX, cut_y - 50, LID_TOP_Z / 2) * Box(OUT_W + 20, 100, LID_TOP_Z + 20)
         render(OUT / f"section-{label}.png", assembled, f"Section at board y={cut_y:.1f}, seen from the USB end",
                elev=12, azim=-90, section=keep)
