@@ -39,7 +39,7 @@ notches only guide them.
 
 ## Measured, and still to measure
 
-The OLED figures are measured: holes 24.0 × 24.0 mm, glass 26.8 × 19.3 × 1.5 mm
+The OLED figures are measured: holes 24.0 × 24.0 mm, glass 26.8 × 19.3 × 1.4 mm (2.6 mm with the 1.2 mm PCB)
 starting 4.7 mm below the header edge, lit area its top 15.2 mm. The lower
 bosses are flattened on the side facing the glass, clearing it by 0.25 mm. The script
 prints all the clearances. Still guesses:
