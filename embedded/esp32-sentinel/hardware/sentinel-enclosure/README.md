@@ -38,16 +38,16 @@ board's edge, so the board can't go in after it) and plug in its cable. The zip
 ties through the board's slots are the DS18B20 cables' strain relief; the
 notches only guide them.
 
-The two 14 mm light-sensor windows are knockouts: cut from the underside, they
-leave a 0.6 mm skin on top, so the lid looks plain until one is opened. Open
-one by cutting round the hole's edge from inside with a hobby knife, or with a
-step drill. In wet places, cover an opened window with clear tape.
+The lid's three knockouts (the two 14 mm light-sensor windows and the 6.5 mm
+RP-SMA hole) are rings cut from the underside: a 1.2 mm groove whose outer
+edge is the hole, leaving a 0.6 mm skin on top, so the lid looks plain until
+one is opened. Press the disc out from inside and tidy the edge with a knife.
+In wet places, cover an opened light window with clear tape.
 
 The knockout in the lid's top-left corner is for a WROOM-32U devkit's external
-antenna: a U.FL pigtail to a 1/4"-36 RP-SMA bulkhead. The 6.5 mm hole is closed
-by a 0.6 mm skin on top; push it out with a screwdriver if you need it. Below
-it is a 12 mm flat for the nut and washer, with 12 mm of free space under the
-lid for the bulkhead's body.
+antenna: a U.FL pigtail to a 1/4"-36 RP-SMA bulkhead. Below it is a 12 mm
+flat for the nut and washer, with 12 mm of free space under the lid for the
+bulkhead's body.
 
 ## Measured, and still to measure
 

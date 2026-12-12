@@ -186,13 +186,13 @@ LID_VENT_XS = [BME[0] + 1.5 + i * VENT_PITCH for i in range(4)]
 LID_VENT_Y = (BME[1] + 1.0, BME[3] - 1.0)
 
 # ---------------------------------------------------------------- lid knockouts
-# Holes cut from the underside that stop short of the top, so the lid stays
-# closed and plain until one is cut or pushed out.
+# A ring groove from the underside that stops short of the top, so the lid
+# stays closed and plain until the disc inside is pressed out.
 KNOCKOUT_SKIN = 0.6
+KNOCKOUT_GROOVE = 1.2  # ring width; its outer diameter is the hole's
 
 # ---------------------------------------------------------------- light sensor windows
-LIGHT_WINDOW_D = 14.0  # knockouts; the chamfer is on the underside
-LIGHT_CHAMFER = 0.8
+LIGHT_WINDOW_D = 14.0  # knockouts
 LIGHT_SENSORS = {ref: centre(breakout_body(ref)) for ref in ("J4", "J3")}
 
 # ---------------------------------------------------------------- RP-SMA knockout
@@ -302,6 +302,11 @@ def make_base():
     return shell
 
 
+def knockout(x, y, d):
+    z0, z1 = LID_Z - 1, LID_TOP_Z - KNOCKOUT_SKIN
+    return cylinder(x, y, d, z0, z1) - cylinder(x, y, d - 2 * KNOCKOUT_GROOVE, z0 - 1, z1 + 1)
+
+
 def make_lid():
     lid = rounded_prism(OUT_W, OUT_H, OUT_R, LID_Z, LID_TOP_Z)
     lid = fillet(lid.edges().group_by(Axis.Z)[-1], LID_FILLET)
@@ -315,14 +320,12 @@ def make_lid():
     for x, y in HOLES:
         lid -= cylinder(x, y, M3_CLEAR_D, LID_Z - 1, LID_TOP_Z + 1)
 
-    r = LIGHT_WINDOW_D / 2
     for x, y in LIGHT_SENSORS.values():
-        lid -= cylinder(x, y, LIGHT_WINDOW_D, LID_Z - 1, LID_TOP_Z - KNOCKOUT_SKIN)
-        lid -= at(x, y, LID_Z - 0.01) * Cone(r + LIGHT_CHAMFER + 0.01, r, LIGHT_CHAMFER + 0.01, align=None)
+        lid -= knockout(x, y, LIGHT_WINDOW_D)
 
     for x in LID_VENT_XS:
         lid -= box(x - VENT_W / 2, LID_VENT_Y[0], x + VENT_W / 2, LID_VENT_Y[1], LID_Z - 1, LID_TOP_Z + 1)
-    lid -= cylinder(*RPSMA_XY, RPSMA_D, LID_Z - 1, LID_TOP_Z - KNOCKOUT_SKIN)
+    lid -= knockout(*RPSMA_XY, RPSMA_D)
     return lid
 
 
