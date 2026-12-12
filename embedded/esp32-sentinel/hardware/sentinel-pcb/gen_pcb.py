@@ -91,11 +91,12 @@ BREAKOUTS = {
     # Top-left of the right half; the display reads upright with its pins on top.
     "J2": dict(name="SSD1306 OLED", along=27.4, depth=27.9, pin1=(62.0 - 1.5 * G, 3.0),
                row=(1, 0), body=(0, 1)),
-    # Light sensors along the right edge, away from the raised devkit.
-    "J4": dict(name="OPT3001", along=17.1, depth=18.8, pin1=(87.4 - 2.5 * G, 11.0),
-               row=(1, 0), body=(0, 1), note="sensor face up"),
-    "J3": dict(name="VEML7700", along=16.6, depth=16.7, pin1=(87.4 - 2 * G, 32.0),
-               row=(1, 0), body=(0, 1), note="sensor face up"),
+    # Light sensors along the right edge, away from the raised devkit. Seen
+    # from above with the sensor up, both number their pins right to left.
+    "J4": dict(name="OPT3001", along=17.1, depth=18.8, pin1=(87.4 + 2.5 * G, 11.0),
+               row=(-1, 0), body=(0, 1), note="sensor face up"),
+    "J3": dict(name="VEML7700", along=16.6, depth=16.7, pin1=(87.4 + 2 * G, 32.0),
+               row=(-1, 0), body=(0, 1), note="sensor face up"),
     # Bottom edge, as far from the ESP32 module and its regulator as fits.
     "J1": dict(name="BME280", along=15.3, depth=11.4, pin1=(70.0 - 2.5 * G, 51.0),
                row=(1, 0), body=(0, 1)),

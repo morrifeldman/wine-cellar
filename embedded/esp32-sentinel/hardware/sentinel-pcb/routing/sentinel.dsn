@@ -1,4 +1,4 @@
-(pcb /tmp/tmpa9tw_kyz/sentinel.dsn
+(pcb /tmp/tmpos_ocd8n/sentinel.dsn
   (parser
     (string_quote ")
     (space_in_quoted_tokens on)
@@ -276,10 +276,10 @@
     )
     (component Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical
       (place J1 93650.000000 -81000.000000 front 90.000000)
-      (place J4 111050.000000 -41000.000000 front 90.000000)
+      (place J4 123750.000000 -41000.000000 front -90.000000)
     )
     (component Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical
-      (place J3 112320.000000 -62000.000000 front 90.000000)
+      (place J3 122480.000000 -62000.000000 front -90.000000)
     )
     (component Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical
       (place J2 88190.000000 -33000.000000 front 90.000000)
