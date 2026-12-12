@@ -162,3 +162,11 @@ right row, antenna end up, viewed from the component side.
 | H1–H4 | 4 | M3 mounting hole | `MountingHole_3.2mm_M3` |
 
 The devkit and sensor breakouts themselves are not on the BOM.
+
+## Fabrication
+
+`./make_fab.sh` checks DRC, then writes the Gerbers and drill files to
+`fab/gerbers/` and zips them as `fab/sentinel-gerbers.zip` for upload. JLCPCB
+settings: 2 layers, 1.6 mm, HASL (lead-free), 1 oz copper, any mask colour,
+quantity 5. The zip-tie and BME280 slots are drawn in the outline (Edge.Cuts),
+so they are routed with it; they need no extra option.

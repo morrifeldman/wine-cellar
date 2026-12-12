@@ -7,3 +7,5 @@
 *.lck
 *-backups/
 fp-info-cache
+# Fab output: regenerate with make_fab.sh
+fab/
