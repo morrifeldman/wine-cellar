@@ -481,6 +481,32 @@ def mesh_report(path):
           f"volume={m.volume / 1000:.1f} cm³ bodies={len(m.split())}")
 
 
+def shape_mesh(shape, colour):
+    import trimesh
+    verts, tris = shape.tessellate(0.05, 0.2)
+    mesh = trimesh.Trimesh([(v.X, v.Y, v.Z) for v in verts], tris)
+    mesh.visual.face_colors = [int(colour[i:i + 2], 16) for i in (1, 3, 5)] + [255]
+    return mesh
+
+
+def export_viewer(path, shapes):
+    """A single HTML page that spins the coloured assembly in any browser."""
+    import base64
+    import trimesh
+    scene = trimesh.Scene([shape_mesh(s, c) for s, c in shapes])
+    # glTF is y-up; the model is z-up.
+    scene.apply_transform(trimesh.transformations.rotation_matrix(-math.pi / 2, (1, 0, 0)))
+    glb = base64.b64encode(scene.export(file_type="glb")).decode()
+    path.write_text(f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Sentinel enclosure</title>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<style>body{{margin:0;background:#1b1b1f}}model-viewer{{width:100vw;height:100vh}}</style></head>
+<body><model-viewer src="data:model/gltf-binary;base64,{glb}" camera-controls shadow-intensity="1"
+exposure="1.1" camera-orbit="-35deg 65deg auto"></model-viewer></body></html>
+""")
+    print(f"  {path}")
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     base, lid, mock = make_base(), make_lid(), make_mockups()
@@ -509,6 +535,9 @@ def main():
               for s in (part if isinstance(part, list) else [part])]
     exploded = [(base, shell), (Pos(0, 0, 60) * lid, shell)] + inside
     render(OUT / "assembly-exploded.png", exploded, "Exploded: lid lifted 60 mm", elev=30, azim=-120)
+
+    export_viewer(OUT / "viewer-exploded.html", exploded)
+    export_viewer(OUT / "viewer-base.html", [(base, shell)] + inside)
 
     assembled = [(base, shell), (lid, shell)] + inside
     for cut_y, label in ((OLED_CY, "oled"), (20.0, "devkit-j4"), (60.5, "usb")):
