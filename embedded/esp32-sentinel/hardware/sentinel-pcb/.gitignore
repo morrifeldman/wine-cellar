@@ -1,0 +1,9 @@
+# Renders and printouts: regenerate them with the commands in README.md.
+*.png
+*.pdf
+*.svg
+# KiCad per-user state, locks and backups
+*.kicad_prl
+*.lck
+*-backups/
+fp-info-cache

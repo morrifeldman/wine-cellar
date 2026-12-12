@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "sentinel")(type "KiCad")(uri "${KIPRJMOD}/sentinel.kicad_sym")(options "")(descr "Sentinel carrier board parts"))
+	(lib (name "Mechanical")(type "KiCad")(uri "${KICAD9_SYMBOL_DIR}/Mechanical.kicad_sym")(options "")(descr "Mechanical parts"))
+)

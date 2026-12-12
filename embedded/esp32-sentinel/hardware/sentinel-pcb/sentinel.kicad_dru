@@ -1,0 +1,22 @@
+(version 1)
+# Fab limits for JLCPCB / PCBWay standard 2-layer boards. Board Setup holds the
+# same numbers; repeating them here keeps them with the board if settings reset.
+(rule "Copper clearance" (constraint clearance (min 0.2mm)))
+(rule "Track width" (constraint track_width (min 0.2mm)))
+(rule "Via size"
+  (condition "A.Type == 'Via'")
+  (constraint via_diameter (min 0.6mm))
+  (constraint hole_size (min 0.3mm)))
+(rule "Copper and holes to board edge" (constraint edge_clearance (min 0.5mm)))
+(rule "Hole to hole" (constraint hole_to_hole (min 0.5mm)))
+(rule "Silkscreen text"
+  (layer "?.Silkscreen")
+  (constraint text_height (min 1mm))
+  (constraint text_thickness (min 0.15mm)))
+
+# U1 (30-pin) and U2 (38-pin) are alternative sockets for one devkit: only one
+# gets headers, so their courtyards overlap on purpose. This exempts exactly
+# that pair from the courtyard check; every other footprint is still checked.
+(rule "Alternative devkit footprints U1/U2 may overlap"
+  (condition "(A.Reference == 'U1' && B.Reference == 'U2') || (A.Reference == 'U2' && B.Reference == 'U1')")
+  (constraint courtyard_clearance (min -100mm)))

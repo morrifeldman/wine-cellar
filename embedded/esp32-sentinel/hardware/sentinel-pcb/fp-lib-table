@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "sentinel")(type "KiCad")(uri "${KIPRJMOD}/sentinel.pretty")(options "")(descr "Sentinel carrier board footprints"))
+)
