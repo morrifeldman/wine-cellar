@@ -48,6 +48,9 @@ KICAD_FOOTPRINTS = Path("/usr/share/kicad/footprints")
 G = 2.54
 ORIGIN = (30.0, 30.0)  # where the board's top-left corner sits on the KiCad page
 W, H = 97.0, 63.0
+# The top edge sits above y = 0 so the devkit's antenna stays inside the board
+# outline, over the notch.
+TOP = -5.5
 CORNER_R = 3.0
 
 SILK_W = 0.15
@@ -71,14 +74,13 @@ def unpt(v):
 #
 # Devkits: U1 pad 1 at (DEV_X, DEV_Y); U2 one pitch to the right, so that no
 # holes coincide. Both antenna ends point up: the antenna takes the last ~6 mm
-# of the devkit past pad 1, so most of it overhangs the top edge and the rest
-# sits over copper-free board. The USB ends point down, into open board with
-# nothing tall in front.
+# of the devkit past pad 1 and sits over a notch in the top edge, so there is
+# no board or copper under it but the board still frames it. The USB ends
+# point down, into open board with nothing tall in front.
 DEV_X, DEV_Y = 17.0, 2.0
 U2_DX = G
-# Between the header rows, from the top edge to just past pad 1: the strip of
-# board under the antenna, kept free of copper on both layers.
-ANTENNA_KEEPOUT = (DEV_X + U2_DX + 1.5, DEV_X + 25.4 - 1.5, DEV_Y + 1.5)  # x from, x to, y to
+# As wide as the header pads allow, so the module's antenna is over air end to end.
+NOTCH = (21.0, 41.0, DEV_Y + 3.5)  # x from, x to, y of the notch floor
 
 # Breakouts solder by their own pins. Each body is drawn from caliper
 # measurements: `along` the pin row (pins centred), `depth` away from it, with
@@ -113,7 +115,7 @@ OTHERS = {
     "R3": ((49.0, 38.5), (1, 0)),
     "C1": ((50.0, 43.5), (1, 0)),
 }
-HOLES = {"H1": (5.0, 5.0), "H2": (W - 5.0, 5.0), "H3": (5.0, H - 5.0), "H4": (W - 5.0, H - 5.0)}
+HOLES = {"H1": (5.0, TOP + 5.0), "H2": (W - 5.0, TOP + 5.0), "H3": (5.0, H - 5.0), "H4": (W - 5.0, H - 5.0)}
 
 # BME280 thermal slot: an L along the body's left side, turning over its
 # top-left corner; the rest of the top stays open for its six traces.
@@ -471,16 +473,22 @@ class Builder:
 # ---------------------------------------------------------------- layout
 
 def build_outline(b):
-    points = [(0, 0), (W, 0), (W, H), (0, H)]
-    b.outline(rounded_outline(points, [CORNER_R] * 4))
+    nx0, nx1, nd = NOTCH
+    points = [(0, TOP), (nx0, TOP), (nx0, nd), (nx1, nd), (nx1, TOP), (W, TOP), (W, H), (0, H)]
+    radii = [CORNER_R, 0.5, 1.0, 1.0, 0.5, CORNER_R, CORNER_R, CORNER_R]
+    b.outline(rounded_outline(points, radii))
+    b.keepclear.append(("antenna notch", nx0, TOP, nx1, nd))
 
 
 def edge_keepouts(b):
     """Freerouting only knows copper clearance, not the 0.5 mm edge rule, so
-    fence the outline off for tracks and vias."""
+    fence the outline (and the notch) off for tracks and vias."""
     k = 0.85
-    for name, r in (("top", (-1, -1, W + 1, k)), ("bottom", (-1, H - k, W + 1, H + 1)),
-                    ("left", (-1, -1, k, H + 1)), ("right", (W - k, -1, W + 1, H + 1))):
+    t = TOP - 1
+    nx0, nx1, nd = NOTCH
+    for name, r in (("top", (-1, t, W + 1, TOP + k)), ("bottom", (-1, H - k, W + 1, H + 1)),
+                    ("left", (-1, t, k, H + 1)), ("right", (W - k, t, W + 1, H + 1)),
+                    ("notch", (nx0 - k, t, nx1 + k, nd + k))):
         b.rule_area(rect_pts(*r), f"edge {name}", pour=False)
 
 
@@ -491,12 +499,13 @@ def place_devkits(b):
     b.set_ref("U1", (cx1 - 5.0, 39.5))
     b.set_ref("U2", (cx2 + 5.0, 39.5))
 
-    # Outlines of both devkit PCBs, cut short at the board edge.
+    # Outlines of both devkit PCBs; their top edges stop at the notch.
     u1 = (cx1 - 14.25, DEV_Y - 6.0, cx1 + 14.25, DEV_Y - 6.0 + 51.7)
     u2 = (cx2 - 14.0, DEV_Y - 6.18, cx2 + 14.0, DEV_Y + 18 * G + 2.5)
-    top = 0.8
-    for (x0, _, x1, y1), dashed in ((u1, False), (u2, True)):
-        b.silk_lines([(x0, top), (x0, y1), (x1, y1), (x1, top)], dashed=dashed)
+    nx0, nx1, nd = NOTCH
+    for (x0, y0, x1, y1), dashed in ((u1, False), (u2, True)):
+        b.silk_lines([(nx0 - 0.6, y0), (x0, y0), (x0, y1), (x1, y1), (x1, y0), (nx1 + 0.6, y0)],
+                     dashed=dashed)
     # U1's USB-C receptacle sticks out 1.48 mm past its PCB.
     usb_tip = DEV_Y - 6.0 + 53.18
     b.silk_lines([(cx1 - 4.5, u1[3]), (cx1 - 4.5, usb_tip), (cx1 + 4.5, usb_tip), (cx1 + 4.5, u1[3])])
@@ -504,15 +513,15 @@ def place_devkits(b):
     b.text("USB end: U1 USB-C", (below, u2[3] + 2.0))
     b.text("U2 micro-USB (dashed)", (below, u2[3] + 3.6))
     mid = (DEV_X + U2_DX + 1.3 + DEV_X + 25.4 - 1.3) / 2
-    b.text("ANTENNA END", (mid, ANTENNA_KEEPOUT[2] + 2.0))
+    b.text("ANTENNA END", (mid, nd + 1.7))
     b.text("Fit sockets for", (mid, 16.0), size=1.2)
     b.text("ONE devkit:", (mid, 17.8), size=1.2)
     b.text("U1 (30-pin)", (mid, 20.6), size=1.2)
     b.text("or", (mid, 22.4), size=1.2)
     b.text("U2 (38-pin)", (mid, 24.2), size=1.2)
     b.text("1", (DEV_X - 2.6, DEV_Y + 0.5))
-    ax0, ax1, ay1 = ANTENNA_KEEPOUT
-    b.rule_area(rect_pts(ax0, -1, ax1, ay1), "ESP32 antenna")
+    # Copper-free strip just below the notch, under the antenna's feed end.
+    b.rule_area(rect_pts(nx0 - 1.0, nd - 0.5, nx1, nd + 3.0), "ESP32 antenna")
     # The +3V3 track joining U1 and U2 fences U1's lower GND pad into a sliver
     # of bottom pour too narrow to stitch. The pad already reaches GND through
     # the top pour; joining the sliver solidly stops DRC calling it starved.
@@ -586,6 +595,7 @@ def place_others(b):
         b.place(ref, xy, angle=0)
         b.set_ref(ref, xy, visible=False)
         b.keepclear.append((ref, xy[0] - 3.5, xy[1] - 3.5, xy[0] + 3.5, xy[1] + 3.5))
+        b.text("M3", (xy[0], xy[1] + (4.6 if xy[1] < H / 2 else -4.6)))
         # Copper-free under the screw head and standoff (5.5 mm M3 head + margin).
         circle = [(xy[0] + 3.2 * math.cos(a * math.pi / 16), xy[1] + 3.2 * math.sin(a * math.pi / 16))
                   for a in range(32)]
@@ -634,7 +644,7 @@ def check_keepclear(b):
                 print(f"  overlap: {na} {ra} <-> {nb} {rb}")
                 ok = False
     for n, x0, y0, x1, y1 in items:
-        if "body" in n and (x0 < -0.01 or x1 > W + 0.01 or y0 < -0.01 or y1 > H + 0.01):
+        if "body" in n and (x0 < -0.01 or x1 > W + 0.01 or y0 < TOP - 0.01 or y1 > H + 0.01):
             print(f"  off board: {n}")
             ok = False
     # Every other footprint's courtyard must stay clear of the breakout bodies.
@@ -731,7 +741,7 @@ def add_pours(b):
         z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
         poly = z.Outline()
         poly.NewOutline()
-        for p in rect_pts(-1, -1, W + 1, H + 1):
+        for p in rect_pts(-1, TOP - 1, W + 1, H + 1):
             poly.Append(pt(*p))
         b.board.Add(z)
         zones.append(z)
@@ -753,7 +763,7 @@ def stitch(b, zones, pitch=5.0, via_d=0.6, drill=0.3, margin=0.45):
         holes.append(HOLES[ref])
     no_vias = [z.Outline() for z in b.board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias()]
     added = 0
-    y = pitch / 2 + 1.0
+    y = TOP + pitch / 2 + 1.0
     while y < H:
         x = pitch / 2 + 1.0
         while x < W:
@@ -814,7 +824,7 @@ def main():
         z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     fill(b)
     pcbnew.SaveBoard(str(PCB), b.board)
-    print(f"Wrote {PCB.name}: {W:g} x {H:g} mm, {len(b.fps)} footprints, "
+    print(f"Wrote {PCB.name}: {W:g} x {H - TOP:g} mm, {len(b.fps)} footprints, "
           f"{len(b.board.GetTracks())} tracks/vias ({vias} stitching vias)")
 
 

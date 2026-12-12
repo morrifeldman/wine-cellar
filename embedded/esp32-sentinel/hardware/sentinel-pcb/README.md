@@ -23,7 +23,7 @@ Status: phase 2 (board layout) done: DRC and schematic parity clean. Gerbers com
 | `sentinel.pretty/` | Footprints for the two devkits (2.54 mm pitch, rows 25.4 mm apart) |
 | `sym-lib-table`, `fp-lib-table` | Project library tables |
 | `sentinel-schematic.pdf`, `sentinel.svg`, `sentinel-schematic.png` | Rendered schematic, one US Letter landscape sheet that prints at full scale |
-| `sentinel.kicad_pcb` | The board, 97 × 63 mm, 2 layers |
+| `sentinel.kicad_pcb` | The board, 97 × 68.5 mm, 2 layers |
 | `sentinel.kicad_dru` | Custom design rules: fab limits and the U1/U2 courtyard exemption |
 | `routing/sentinel.dsn`, `routing/sentinel.ses` | Freerouting input and result the board's tracks come from |
 | `sentinel-pcb-top.png`, `sentinel-pcb-bottom.png` | Copper and silkscreen, top and bottom (bottom mirrored) |
@@ -96,8 +96,8 @@ done
 Seen from the top, USB end of the devkit at the bottom:
 
 - **Devkit (U1/U2)**, left of centre. The antenna (the last ~6 mm past pin 1)
-  mostly overhangs the straight top edge; the strip of board still under it is
-  copper-free on both layers. The USB end faces open board, so
+  sits over a notch in the top edge: inside the board outline, so the board
+  protects it, but with no board or copper under it. The USB end faces open board, so
   the plug clears everything. U2 sits one pitch right of U1; both outlines are
   in silk (U1 solid, U2 dashed), cut off where they would cross the header rows.
 - **DS18B20 pads (J5–J7)**, along the left edge. The cables come in from the
@@ -110,8 +110,8 @@ Seen from the top, USB end of the devkit at the bottom:
   as fits. An L-shaped slot cuts it off on the side facing the devkit, and
   there is no copper under its body.
 - **R2/R3 (DNP) and C1**, between the OLED and the BME280.
-- **H1–H4**, M3, 5 mm in from each corner, with copper-free rings for the
-  screw heads.
+- **H1–H4**, M3 (marked "M3" in silk), 5 mm in from each corner, with
+  copper-free rings for the screw heads.
 
 Breakout bodies are drawn at their caliper sizes in silk and F.Fab. The
 generator keeps at least 2 mm between bodies and 1 mm between a body and
