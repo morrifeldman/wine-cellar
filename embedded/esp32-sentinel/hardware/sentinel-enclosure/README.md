@@ -4,8 +4,8 @@ A two-part case for the sentinel carrier board (`../sentinel-pcb`): a base tub
 and a flat lid, for 3D printing. It sits loose on a shelf. The OLED mounts
 inside the antenna-end wall (the board's top edge, opposite the USB end),
 beyond the board's edge and right of the devkit, and shows through a window in
-it. The lid has windows over the two light sensors, vents over the BME280, and
-a knockout for an RP-SMA antenna bulkhead. The base also has the USB opening, notches
+it. The lid has knockout windows over the two light sensors, vents over the
+BME280, and a knockout for an RP-SMA antenna bulkhead. The base also has the USB opening, notches
 for the three DS18B20 cables, and side vents near the BME280.
 
 `gen_enclosure.py` builds both parts with build123d from the board's own
@@ -37,6 +37,11 @@ from below. Then screw the OLED to the wall (its header pins overhang the
 board's edge, so the board can't go in after it) and plug in its cable. The zip
 ties through the board's slots are the DS18B20 cables' strain relief; the
 notches only guide them.
+
+The two 14 mm light-sensor windows are knockouts: cut from the underside, they
+leave a 0.6 mm skin on top, so the lid looks plain until one is opened. Open
+one by cutting round the hole's edge from inside with a hobby knife, or with a
+step drill. In wet places, cover an opened window with clear tape.
 
 The knockout in the lid's top-left corner is for a WROOM-32U devkit's external
 antenna: a U.FL pigtail to a 1/4"-36 RP-SMA bulkhead. The 6.5 mm hole is closed

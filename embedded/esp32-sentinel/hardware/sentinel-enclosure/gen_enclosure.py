@@ -185,8 +185,13 @@ RIGHT_VENT_YS = [44.0 + i * VENT_PITCH for i in range(3)]  # board y; beside the
 LID_VENT_XS = [BME[0] + 1.5 + i * VENT_PITCH for i in range(4)]
 LID_VENT_Y = (BME[1] + 1.0, BME[3] - 1.0)
 
+# ---------------------------------------------------------------- lid knockouts
+# Holes cut from the underside that stop short of the top, so the lid stays
+# closed and plain until one is cut or pushed out.
+KNOCKOUT_SKIN = 0.6
+
 # ---------------------------------------------------------------- light sensor windows
-LIGHT_WINDOW_D = 14.0
+LIGHT_WINDOW_D = 14.0  # knockouts; the chamfer is on the underside
 LIGHT_CHAMFER = 0.8
 LIGHT_SENSORS = {ref: centre(breakout_body(ref)) for ref in ("J4", "J3")}
 
@@ -197,7 +202,6 @@ LIGHT_SENSORS = {ref: centre(breakout_body(ref)) for ref in ("J4", "J3")}
 # a flat landing below for the nut and room for the bulkhead's body.
 RPSMA_XY = (7.5, 10.0)
 RPSMA_D = 6.5
-RPSMA_SKIN = 0.6
 RPSMA_LANDING_D = 12.0
 RPSMA_BODY_DEPTH = 12.0
 
@@ -313,13 +317,12 @@ def make_lid():
 
     r = LIGHT_WINDOW_D / 2
     for x, y in LIGHT_SENSORS.values():
-        lid -= cylinder(x, y, LIGHT_WINDOW_D, LID_Z - 1, LID_TOP_Z + 1)
-        lid -= at(x, y, LID_TOP_Z - LIGHT_CHAMFER) * Cone(r, r + LIGHT_CHAMFER + 0.01, LIGHT_CHAMFER + 0.01,
-                                                           align=None)
+        lid -= cylinder(x, y, LIGHT_WINDOW_D, LID_Z - 1, LID_TOP_Z - KNOCKOUT_SKIN)
+        lid -= at(x, y, LID_Z - 0.01) * Cone(r + LIGHT_CHAMFER + 0.01, r, LIGHT_CHAMFER + 0.01, align=None)
 
     for x in LID_VENT_XS:
         lid -= box(x - VENT_W / 2, LID_VENT_Y[0], x + VENT_W / 2, LID_VENT_Y[1], LID_Z - 1, LID_TOP_Z + 1)
-    lid -= cylinder(*RPSMA_XY, RPSMA_D, LID_Z - 1, LID_TOP_Z - RPSMA_SKIN)
+    lid -= cylinder(*RPSMA_XY, RPSMA_D, LID_Z - 1, LID_TOP_Z - KNOCKOUT_SKIN)
     return lid
 
 
