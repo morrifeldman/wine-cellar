@@ -3,3 +3,4 @@ out/
 *.stl
 *.step
 *.svg
+__pycache__/
