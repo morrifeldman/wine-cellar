@@ -65,8 +65,11 @@ prints all the clearances. Still guesses:
 ## Printing (JLC3DP)
 
 MJF, PA12 nylon (grey or dyed black), no supports needed. Walls, floor and lid
-are 1.6 mm; the smallest features are the 1.6 mm vent slots and the lower OLED
-bosses' flats, 0.85 mm from their pilot holes. Order `out/sentinel-base.stl` and `out/sentinel-lid.stl`
+are 1.6 mm, the OLED wall 2 mm; the smallest features are the 1.6 mm vent slots
+and the lower OLED bosses' flats, 0.85 mm from their pilot holes. JLC3DP warns
+that thin flat enclosures warp, so 1 mm ribs stiffen the inside: vertical on
+the walls (1 mm deep beside the board, 3 mm below its pin tails) and a 2 mm
+grid under the lid, all clear of the board, devkit, OLED, vents and windows. Order `out/sentinel-base.stl` and `out/sentinel-lid.stl`
 (or the STEP files) in their modelled orientation.
 
 ## Regenerating

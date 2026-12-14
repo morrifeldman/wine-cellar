@@ -189,6 +189,22 @@ RIGHT_VENT_YS = [44.0 + i * VENT_PITCH for i in range(3)]  # board y; beside the
 LID_VENT_XS = [BME[0] + 1.5 + i * VENT_PITCH for i in range(4)]
 LID_VENT_Y = (BME[1] + 1.0, BME[3] - 1.0)
 
+# ---------------------------------------------------------------- ribs
+# Thin flat walls warp as the part cools or cures; ribs keep them flat. Usual
+# proportions: about 60% of the wall thick, a few walls apart. Only 1.5 mm
+# separates the board from the walls, so a rib is shallow wherever the board
+# passes it and deep only below the board's pin tails.
+RIB_T = 1.0
+RIB_PITCH = 16.0
+RIB_SHALLOW = 1.0
+RIB_DEEP = 3.0
+RIB_DEEP_Z1 = BOARD_BOTTOM_Z - PIN_TAIL - 0.5
+RIB_Z1 = WALL_TOP_Z - LIP_DEPTH - 0.5  # below the lid's lip
+RIB_GAP = 1.5  # to an opening or pad, along the wall
+LID_RIB_H = 2.0  # the devkit is 3 mm under the lid, but the ribs keep off it anyway
+LID_RIB_YS = (18.0, 42.0)  # board y
+LID_RIB_XS = (55.0, 70.0)  # board x; clear of the light windows, across the BME vents
+
 # ---------------------------------------------------------------- lid knockouts
 # A ring groove from the underside that stops short of the top, so the lid
 # stays closed and plain until the disc inside is cut out. Tough PA12 tears
@@ -282,6 +298,8 @@ def make_base():
         shell -= hex_prism(x, y, HEX_POCKET_AF, POCKET_FLOOR_Z, PAD_TOP_Z + 1)
         shell -= cylinder(x, y, M3_CLEAR_D, -1, PAD_TOP_Z)
         shell -= cylinder(x, y, SCREW_HEAD_D, -1, COUNTERBORE_DEPTH)
+    for rib in wall_ribs():
+        shell += rib
 
     bottom_in, bottom_out = IN_Y1 - 1, IN_Y1 + WALL + 1
     shell -= box(USB_CX - USB_W / 2, bottom_in, USB_CX + USB_W / 2, bottom_out, USB_Z0, WALL_TOP_Z + 1)
@@ -308,6 +326,66 @@ def make_base():
     return shell
 
 
+def wall_rib_spots(lo, hi, blocked):
+    """Rib positions along one straight wall, every RIB_PITCH or so, off blocked spans."""
+    spots, t = [], lo
+    while t <= hi:
+        if all(not (a - RIB_GAP - RIB_T / 2 < t < b + RIB_GAP + RIB_T / 2) for a, b in blocked):
+            if not spots or t - spots[-1] >= RIB_PITCH:
+                spots.append(t)
+        t += 0.5
+    return spots
+
+
+def wall_ribs():
+    straight = IN_R + RIB_DEEP  # stay off the rounded corners
+    pads = [(h - PAD_D / 2, h + PAD_D / 2) for h in (HOLES[0][0], HOLES[1][0])]
+    pads_y = [(h - PAD_D / 2, h + PAD_D / 2) for h in (HOLES[0][1], HOLES[2][1])]
+    vents_x = [(x - VENT_W / 2, x + VENT_W / 2) for x in BOTTOM_VENT_XS]
+    vents_y = [(y - VENT_W / 2, y + VENT_W / 2) for y in RIGHT_VENT_YS]
+    cables = [(y - CABLE_W / 2, y + CABLE_W / 2) for y in DS_CENTRES.values()]
+    walls = {  # inner face, inward direction, along x or y, blocked spans
+        "usb": (IN_Y1, -1, "x", [(USB_CX - USB_W / 2, USB_CX + USB_W / 2)] + vents_x + pads),
+        "oled": (IN_Y0, 1, "x", [(OLED_CX - OLED_W / 2, OLED_CX + OLED_W / 2)] + pads),
+        "left": (IN_X0, 1, "y", cables + pads_y),
+        "right": (IN_X1, -1, "y", vents_y + pads_y),
+    }
+    ribs = []
+    for face, inward, along, blocked in walls.values():
+        lo, hi = (IN_X0, IN_X1) if along == "x" else (IN_Y0, IN_Y1)
+        for t in wall_rib_spots(lo + straight, hi - straight, blocked):
+            for depth, z1 in ((RIB_SHALLOW, RIB_Z1), (RIB_DEEP, RIB_DEEP_Z1)):
+                inner = face + inward * depth
+                a, b = sorted((face - inward * 0.5, inner))
+                if along == "x":
+                    ribs.append(box(t - RIB_T / 2, a, t + RIB_T / 2, b, FLOOR - 0.5, z1))
+                else:
+                    ribs.append(box(a, t - RIB_T / 2, b, t + RIB_T / 2, FLOOR - 0.5, z1))
+    return ribs
+
+
+def lid_ribs():
+    z0, z1 = LID_Z - LID_RIB_H, LID_Z + 0.01
+    x0, x1, y0, y1 = IN_X0 + FIT + 0.5, IN_X1 - FIT - 0.5, IN_Y0 + FIT + 0.5, IN_Y1 - FIT - 0.5
+    ribs = [box(x0, y - RIB_T / 2, x1, y + RIB_T / 2, z0, z1) for y in LID_RIB_YS]
+    ribs += [box(x - RIB_T / 2, y0, x + RIB_T / 2, y1, z0, z1) for x in LID_RIB_XS]
+    rib = ribs[0]
+    for r in ribs[1:]:
+        rib += r
+    m = RIB_GAP
+    dx0, dy0 = min(U1_BOX[0], U2_BOX[0]) - m, min(U1_BOX[1], U2_BOX[1]) - m
+    dx1, dy1 = max(U1_BOX[2], U2_BOX[2]) + m, max(U1_BOX[3], U2_BOX[3]) + m
+    rib -= box(dx0, dy0, dx1, dy1, z0 - 1, z1 + 1)
+    for x, y in LIGHT_SENSORS.values():
+        rib -= cylinder(x, y, LIGHT_WINDOW_D + 6, z0 - 1, z1 + 1)  # keep out of the view cone
+    rib -= cylinder(*RPSMA_XY, RPSMA_LANDING_D + 2 * m, z0 - 1, z1 + 1)
+    for x, y in HOLES:
+        rib -= cylinder(x, y, STANDOFF_AF * 2 / math.sqrt(3) + 2 * m, z0 - 1, z1 + 1)
+    for x in LID_VENT_XS:
+        rib -= box(x - VENT_W / 2 - m, LID_VENT_Y[0] - m, x + VENT_W / 2 + m, LID_VENT_Y[1] + m, z0 - 1, z1 + 1)
+    return rib
+
+
 def knockout(x, y, d):
     z0, z1 = LID_Z - 1, LID_TOP_Z - KNOCKOUT_SKIN
     return cylinder(x, y, d, z0, z1) - cylinder(x, y, d - 2 * KNOCKOUT_GROOVE, z0 - 1, z1 + 1)
@@ -322,6 +400,7 @@ def make_lid():
     lip -= rounded_prism(*lip_in, LID_Z - LIP_DEPTH - 1, LID_Z + 1)
     lip -= box(USB_CX - USB_W / 2 - FIT, H - 5, USB_CX + USB_W / 2 + FIT, H + 5, LID_Z - LIP_DEPTH - 1, LID_Z + 1)
     lid += lip
+    lid += lid_ribs()
 
     for x, y in HOLES:
         lid -= cylinder(x, y, M3_CLEAR_D, LID_Z - 1, LID_TOP_Z + 1)
