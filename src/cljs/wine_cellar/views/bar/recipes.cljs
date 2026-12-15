@@ -147,7 +147,10 @@
                               @rows)
             tags-raw (or (ref-value tags-ref) "")
             tags (when (seq tags-raw) (mapv str/trim (str/split tags-raw #",")))
-            payload (assoc recipe
+            ;; Timers are left out so the server reads them again from
+            ;; edited instructions; sending the old ones back would keep
+            ;; them.
+            payload (assoc (dissoc recipe :timers)
                            :name (ref-value name-ref)
                            :source (ref-value source-ref)
                            :caption (ref-value caption-ref)
