@@ -48,9 +48,9 @@
   [app-state]
   (r/with-let
    [search-text (r/atom "") selected-wine-id (r/atom nil)]
-   (let [blind-state @(r/cursor app-state [:blind-tastings])
-         open? (:show-link-dialog? blind-state)
-         linking-note-id (:linking-note-id blind-state)
+   (let [open? @(r/cursor app-state [:blind-tastings :show-link-dialog?])
+         linking-note-id @(r/cursor app-state
+                                    [:blind-tastings :linking-note-id])
          wines @(r/cursor app-state [:wines])
          filtered-wines (filter-wines wines @search-text)
          linking? (some? linking-note-id)

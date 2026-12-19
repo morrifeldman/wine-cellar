@@ -1,21 +1,25 @@
 (ns wine-cellar.views.components.wset-conclusions
-  (:require
-    [reagent.core :as r]
-    [reagent-mui.material.grid :refer [grid]]
-    [reagent-mui.material.typography :refer [typography]]
-    [reagent-mui.material.collapse :refer [collapse]]
-    [reagent-mui.material.icon-button :refer [icon-button]]
-    [reagent-mui.icons.expand-more :refer [expand-more]]
-    [wine-cellar.common :refer [wset-lexicon]]
-    [wine-cellar.views.components.wset-shared :refer [radio-group-field]]
-    [wine-cellar.views.components.form :refer [uncontrolled-text-area-field]]))
+  (:require [reagent.core :as r]
+            [reagent-mui.material.grid :refer [grid]]
+            [reagent-mui.material.typography :refer [typography]]
+            [reagent-mui.material.collapse :refer [collapse]]
+            [reagent-mui.material.icon-button :refer [icon-button]]
+            [reagent-mui.icons.expand-more :refer [expand-more]]
+            [wine-cellar.common :refer [wset-lexicon]]
+            [wine-cellar.views.components.wset-shared :refer
+             [radio-group-field]]
+            [wine-cellar.views.components.form :refer [bound-text-field]]))
 
 (defn wset-conclusions-section
-  "WSET Level 3 Conclusions Assessment Component"
-  [{:keys [conclusions on-change final-comments-ref]}]
+  "WSET Level 3 Conclusions Assessment Component. Edits go to path in state; pass the
+   section without its free text (wset-shared/without-text)"
+  [{:keys [conclusions state path]}]
   (r/with-let
    [expanded? (r/atom false)]
-   (let [update-field (fn [field value]
+   (let [;; merge: the section map comes without its free text, which
+         ;; must survive edits to the other fields
+         on-change #(swap! state update-in path merge %)
+         update-field (fn [field value]
                         (on-change (assoc conclusions field value)))]
      [grid {:container true :spacing 2}
       ;; Section Header with collapse toggle
@@ -49,12 +53,9 @@
            :on-change #(update-field :readiness %)}]
          ;; Final Comments
          [grid {:item true :xs 12}
-          [uncontrolled-text-area-field
+          [bound-text-field state (conj path :final_comments)
            {:label "Final Comments"
-            :initial-value (:final_comments conclusions)
+            :multiline true
             :rows 4
             :helper-text
-            "Overall assessment, drinking window, food pairing suggestions, etc."
-            :reset-key (str "conclusions-comments-"
-                            (hash (:final_comments conclusions)))
-            :input-ref final-comments-ref}]]]]]])))
+            "Overall assessment, drinking window, food pairing suggestions, etc."}]]]]]])))

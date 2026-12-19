@@ -59,12 +59,18 @@
   [:chat :wines :filters :selected-wine-ids :show-out-of-stock?
    :selected-wine-id :view])
 
+(defn- context-slice
+  ;; minus the message being typed, so typing doesn't re-render the bar
+  [app-state]
+  (-> (app-state-core/slice app-state context-keys)
+      (update :chat dissoc :draft-message)))
+
 (defn- context-state
   "The slice of app-state the chat's context is worked out from. Read through
    cursors, so the context bar re-renders when one of these changes rather
    than on every change to app-state."
   [app-state]
-  (app-state-core/slice app-state context-keys))
+  @(r/track context-slice app-state))
 
 (defn- list-label
   "Names the list's wines by what found them: \"3 red wines · France ·

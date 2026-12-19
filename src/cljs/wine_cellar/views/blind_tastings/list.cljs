@@ -148,9 +148,10 @@
    {:component-did-mount (fn [_] (api/fetch-blind-tastings app-state))
     :reagent-render
     (fn [app-state]
-      (let [blind-state @(r/cursor app-state [:blind-tastings])
-            loading? (:loading? blind-state)
-            notes (:list blind-state)
+      ;; not the whole :blind-tastings slice — it holds the form, which
+      ;; changes on every keystroke
+      (let [loading? @(r/cursor app-state [:blind-tastings :loading?])
+            notes @(r/cursor app-state [:blind-tastings :list])
             pending (filter #(nil? (:wine_id %)) notes)
             completed (filter #(some? (:wine_id %)) notes)]
         [box {:sx {:p 2}}

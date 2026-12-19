@@ -11,8 +11,9 @@
    :on-change still fires on every keystroke with the event, so callers keep
    their atoms, validation and enabled-buttons as before. A :value that differs
    from what the field last reported came from outside (a clear button, a
-   reset) and is put into the field: written straight in while the field has
-   focus, by remounting it otherwise, so MUI's label sits right for the text."
+   reset, a message picked for editing) and is put into the field after the
+   render, as typing would put it there, so MUI's label makes way for the text
+   and the node stays the same one, focus included."
   (:require [reagent.core :as r]
             [reagent-mui.material.text-field :as mui-text-field]))
 
@@ -20,32 +21,49 @@
 
 (defn- as-text [v] (if (nil? v) "" (str v)))
 
+(defn- write-value!
+  "Set the node's text through the native setter and fire an input event:
+   React then runs the field's onChange, and MUI updates its filled state.
+   A plain (set! (.-value el) ...) would leave MUI thinking the field empty."
+  [el value]
+  (let [proto (if (instance? js/HTMLTextAreaElement el)
+                (.-prototype js/HTMLTextAreaElement)
+                (.-prototype js/HTMLInputElement))
+        setter (.-set (js/Object.getOwnPropertyDescriptor proto "value"))]
+    (.call setter el value)
+    (.dispatchEvent el (js/Event. "input" #js {:bubbles true}))))
+
 (defn- browser-owned-text-field
   [props & children]
-  (r/with-let [node (atom nil) reported (atom nil) generation (atom 0)
-               caller-ref (atom nil) set-node!
-               (fn [el] (reset! node el) (when-let [f @caller-ref] (f el)))]
-              (let [value (as-text (:value props))
-                    el @node
-                    on-change (or (:on-change props) (:onChange props))]
-                (when (not= value @reported)
-                  (reset! reported value)
-                  (when (and el (not= value (.-value el)))
-                    (if (identical? el (.-activeElement js/document))
-                      (set! (.-value el) value)
-                      (swap! generation inc))))
-                (reset! caller-ref (let [f (:inputRef props)] (when (fn? f) f)))
-                (into [mui-text-field/text-field
-                       (-> props
-                           (dissoc :value :on-change :onChange :inputRef)
-                           (assoc :key @generation
-                                  :defaultValue value
-                                  :inputRef set-node!
-                                  :onChange
-                                  (fn [e]
-                                    (reset! reported (.. e -target -value))
-                                    (when on-change (on-change e)))))]
-                      children))))
+  (r/with-let
+   [node (atom nil) reported (atom nil) writing? (atom false)
+    ;; React would copy a changed defaultValue into an untouched
+    ;; input behind MUI's back, so only the first one is given
+    initial (as-text (:value props)) caller-ref (atom nil) set-node!
+    (fn [el] (reset! node el) (when-let [f @caller-ref] (f el)))]
+   (let [value (as-text (:value props))
+         on-change (or (:on-change props) (:onChange props))]
+     (when (not= value @reported)
+       (reset! reported value)
+       (r/after-render
+        #(when-let [el @node]
+           ;; skip if typing has moved on since this render
+           (when (and (= value @reported) (not= value (.-value el)))
+             ;; the caller already has this value; don't hand
+             ;; it back as if it were typed
+             (reset! writing? true)
+             (try (write-value! el value) (finally (reset! writing? false)))))))
+     (reset! caller-ref (let [f (:inputRef props)] (when (fn? f) f)))
+     (into [mui-text-field/text-field
+            (-> props
+                (dissoc :value :on-change :onChange :inputRef)
+                (assoc :defaultValue initial
+                       :inputRef set-node!
+                       :onChange (fn [e]
+                                   (reset! reported (.. e -target -value))
+                                   (when (and on-change (not @writing?))
+                                     (on-change e)))))]
+           children))))
 
 (defn text-field
   "reagent-mui's text-field, with text inputs that have a :value handed to

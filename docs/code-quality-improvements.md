@@ -92,6 +92,7 @@ below.
 - [x] 7.4 Bar: recipes, spirits, mixers, photo import. Recipe search went from 10 renders a keystroke to 6.
 - [x] 7.5 Chat: context bar, input, sidebar and message bubbles read only their keys. Four letters typed into the sidebar search re-rendered every message bubble 12 times (386 renders); now 34, none of them bubbles.
 - [x] 7.6 Blind tastings, sensors, admin pages, grape varieties, classifications. The debug panel still reads all of app-state on purpose (it shows its size) and only renders when debug controls are on. Every other `@app-state` left in the frontend runs outside render.
+- [x] 7.7 Every text field is controlled; the uncontrolled fields, their DOM refs and the read-the-DOM-at-submit code are gone (add-wine, recipe and save-recipe forms, WSET boxes, blind tastings, chat box, wine search). `bound-text-field` binds a field to a path. Typing re-renders only the field everywhere, including the chat box, which used to re-render the whole chat dialog on every key.
 
 ---
 
@@ -323,6 +324,12 @@ tasting note re-rendered 36 components; afterwards only the notes box.
   `filtered-sorted-wines` reads its inputs through cursors for this reason.
 - `wine-cellar.state/slice` reads several top-level keys at once as a map,
   for views that pass a `state` map to helpers.
+- Text fields keep their text in state too (7.7): bind one with
+  `bound-text-field` and render the form from its data without the text,
+  e.g. `@(r/track note-without-text app-state)` in the tasting-note form, or
+  `wset-shared/without-text` for the WSET boxes. Outside writes (Analyze
+  Label, Clear Filters, picking a chat message to edit) just change the state;
+  the field puts the new text in the DOM.
 - To check a page, count renders per keystroke by wrapping
   `reagent.impl.component/do_render` in the dev build (each component's
   `displayName` is its namespaced fn name).

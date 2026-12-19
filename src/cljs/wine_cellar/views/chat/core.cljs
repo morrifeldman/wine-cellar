@@ -31,8 +31,8 @@
 (defn- mobile? [] (chat-utils/mobile?))
 
 (defn- chat-dialog-header
-  [{:keys [app-state message-ref pending-image conversation-loading?
-           sidebar-open? on-toggle-sidebar context-indicator]}]
+  [{:keys [app-state pending-image conversation-loading? sidebar-open?
+           on-toggle-sidebar context-indicator]}]
   (let [is-mobile? (mobile?)
         conversation-toggle
         (if is-mobile?
@@ -68,13 +68,12 @@
        conversation-toggle
        [tooltip {:title "New chat"}
         [icon-button
-         {:on-click
-          #(chat-actions/clear-chat! app-state message-ref pending-image)
+         {:on-click #(chat-actions/clear-chat! app-state pending-image)
           :aria-label "New chat"
           :sx {:color "secondary.main"}} [add]]]
        [tooltip {:title "Close"}
         [icon-button
-         {:on-click #(chat-actions/close-chat! app-state message-ref)
+         {:on-click #(chat-actions/close-chat! app-state)
           :sx {:color "secondary.main"}} [close]]]]]]))
 
 (defn- chat-main-column
@@ -87,27 +86,33 @@
     [components
      (->
        []
-       (cond-> filter-panel (conj filter-panel))
-       (cond-> @show-camera? (conj [camera-capture handle-camera-capture
+       ;; keyed, so the edit banner appearing above the input doesn't
+       ;; remount the input (and drop its focus)
+       (cond-> filter-panel (conj (with-meta filter-panel {:key "filters"})))
+       (cond-> @show-camera? (conj ^{:key "camera"}
+                                   [camera-capture handle-camera-capture
                                     handle-camera-cancel]))
-       (conj [chat-message/list-view messages message-edit-handler
+       (conj ^{:key "messages"}
+             [chat-message/list-view messages message-edit-handler
               message-fork-handler app-state])
        (cond->
          (is-editing?)
          (conj
+          ^{:key "editing"}
           [box {:component "span" :sx {:display "block"}}
            [typography
             {:variant "caption" :sx {:color "warning.main" :px 2 :py 0.5}}
             "Editing message - all responses after this will be regenerated"]]))
-       (conj [chat-input/chat-input message-ref handle-send is-sending?
+       (conj ^{:key "input"}
+             [chat-input/chat-input message-ref handle-send is-sending?
               "chat-input" app-state handle-image-capture pending-image
               handle-image-remove on-cancel-request])
-       (cond-> (is-editing?) (conj [button
+       (cond-> (is-editing?) (conj ^{:key "cancel-edit"}
+                                   [button
                                     {:variant "text"
                                      :size "small"
                                      :sx {:mt 1}
-                                     :on-click #(handle-cancel message-ref)}
-                                    "Cancel Edit"])))]
+                                     :on-click handle-cancel} "Cancel Edit"])))]
     (into [grid {:item true :xs 12 :md (if sidebar-open? 8 12)}] components)))
 
 (defn- chat-dialog-content
@@ -136,6 +141,12 @@
     :full-width true
     :PaperProps {:sx {:py 2 :px 2 :height "85vh"}}}
    (chat-dialog-header header-props) (chat-dialog-content content-props)])
+
+(defn- chat-without-draft
+  "The chat slice minus the message being typed, which only the message box
+   reads — so a keystroke doesn't re-render the dialog"
+  [app-state]
+  (dissoc @(r/cursor app-state [:chat]) :draft-message))
 
 (defn chat-dialog
   "Main chat dialog component"
@@ -172,7 +183,7 @@
                                 (chat-actions/handle-edit-send
                                  app-state
                                  editing-message-id
-                                 message-ref
+                                 message-text
                                  is-sending?
                                  cancel-fn-atom
                                  handle-commit))
@@ -200,7 +211,7 @@
         message-fork-handler
         (fn [id] (chat-actions/fork-conversation! app-state id is-sending?))]
     (fn [app-state]
-      (let [chat-state @(r/cursor app-state [:chat])
+      (let [chat-state @(r/track chat-without-draft app-state)
             search-text (:sidebar-search-text chat-state "")
             is-open (:open? chat-state false)
             sidebar-open? (:sidebar-open? chat-state)
@@ -306,7 +317,6 @@
                           :filter-panel filter-panel
                           :on-cancel-request handle-cancel-request})
             header-props {:app-state app-state
-                          :message-ref message-ref
                           :pending-image pending-image
                           :conversation-loading? conversation-loading?
                           :sidebar-open? sidebar-open?
@@ -339,8 +349,7 @@
                            200)))
         (when (not is-open) (reset! dialog-opened false))
         (chat-dialog-shell {:is-open is-open
-                            :on-close #(chat-actions/close-chat! app-state
-                                                                 message-ref)
+                            :on-close #(chat-actions/close-chat! app-state)
                             :header-props header-props
                             :content-props content-props})))))
 

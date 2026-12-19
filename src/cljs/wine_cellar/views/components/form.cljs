@@ -113,8 +113,11 @@
 
 ;; Input field components
 (defn text-field
-  "A single-line text field with consistent styling"
-  [{:keys [label value on-change required helper-text error]}]
+  "A controlled text field with the form's styling; on-change gets the string.
+   Typing stays smooth on phones because the underlying text-field lets the
+   browser own the text (see wine-cellar.views.components.text-field)"
+  [{:keys [label value on-change on-blur on-focus required helper-text error
+           placeholder multiline rows min-rows max-rows sx]}]
   [mui-text-field/text-field
    {:label label
     :required required
@@ -122,62 +125,33 @@
     :value (or value "")
     :error error
     :helperText helper-text
-    :size "small" ;; Added small size
-    :margin "dense" ;; Added dense margin
-    :sx (merge form-field-style
-               {:transition "all 0.2s ease-in-out"
-                ":hover" {:backgroundColor "rgba(0,0,0,0.01)"}})
-    :variant "outlined"
-    :onChange #(when on-change (on-change (.. % -target -value)))}])
-
-(defn ref-value
-  "Current DOM value of an uncontrolled field's input-ref atom"
-  [input-ref]
-  (some-> @input-ref
-          .-value))
-
-(defn uncontrolled-text-field
-  "High-performance single-line text input that doesn't re-render on every
-   keystroke; read the value from input-ref at save time"
-  [{:keys [label initial-value required helper-text error reset-key input-ref
-           on-blur sx]}]
-  [mui-text-field/text-field
-   {:key reset-key ; forces re-render when reset-key changes
-    :label label
-    :required required
-    :fullWidth true
-    :defaultValue (or initial-value "")
-    :error error
-    :helperText helper-text
-    :variant "outlined"
-    :size "small"
-    :margin "dense"
-    :sx (merge form-field-style sx)
-    :inputRef (when input-ref #(reset! input-ref %))
-    :onBlur (when on-blur #(on-blur (.-value (.-target %))))}])
-
-(defn uncontrolled-text-area-field
-  "High-performance text area that doesn't re-render on every keystroke"
-  [{:keys [label initial-value required rows min-rows max-rows helper-text error
-           reset-key input-ref on-blur sx]}]
-  [mui-text-field/text-field
-   {:key reset-key ; forces re-render when reset-key changes
-    :label label
-    :multiline true
-    :rows (when-not (or min-rows max-rows) (or rows 4))
+    :placeholder placeholder
+    :multiline multiline
+    :rows (when (and multiline (not (or min-rows max-rows))) (or rows 4))
     :minRows min-rows
     :maxRows max-rows
-    :required required
-    :fullWidth true
-    :defaultValue (or initial-value "")
-    :error error
-    :helperText helper-text
-    :variant "outlined"
     :size "small"
     :margin "dense"
     :sx (merge form-field-style sx)
-    :inputRef (when input-ref #(reset! input-ref %))
-    :onBlur (when on-blur #(on-blur (.-value (.-target %))))}])
+    :variant "outlined"
+    :onChange #(when on-change (on-change (.. % -target -value)))
+    :onBlur on-blur
+    :onFocus on-focus}])
+
+(defn text-area-field
+  "text-field, multiline (4 rows unless rows/min-rows/max-rows say otherwise)"
+  [props]
+  [text-field (assoc props :multiline true)])
+
+(defn bound-text-field
+  "text-field whose text lives at path in state (app-state or a form's own
+   ratom). It reads its own cursor, so a keystroke re-renders this field and
+   nothing else — as long as the form around it doesn't deref the text too"
+  [state path props]
+  [text-field
+   (assoc props
+          :value @(r/cursor state path)
+          :on-change #(swap! state assoc-in path %))])
 
 (defn number-field
   "A specialized input for numeric values with min/max/step"

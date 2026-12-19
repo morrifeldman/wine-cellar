@@ -8,16 +8,20 @@
     [reagent-mui.icons.expand-more :refer [expand-more]]
     [wine-cellar.common :refer [wset-lexicon]]
     [wine-cellar.views.components.wset-shared :refer [radio-group-field]]
-    [wine-cellar.views.components.form :refer [uncontrolled-text-area-field]]
+    [wine-cellar.views.components.form :refer [bound-text-field]]
     [wine-cellar.views.components.wine-color :refer [wine-color-selector]]))
 
 
 (defn wset-appearance-section
-  "WSET Level 3 Appearance section component"
-  [{:keys [appearance style-info on-change other-observations-ref]}]
+  "WSET Level 3 Appearance section component. Edits go to path in state; pass the
+   section without its free text (wset-shared/without-text)"
+  [{:keys [appearance style-info state path]}]
   (r/with-let
    [expanded? (r/atom true)]
-   (let [update-field (fn [field value]
+   (let [;; merge: the section map comes without its free text, which
+         ;; must survive edits to the other fields
+         on-change #(swap! state update-in path merge %)
+         update-field (fn [field value]
                         (on-change (assoc appearance field value)))]
      [grid {:container true :spacing 2}
       ;; Section Header with collapse toggle
@@ -55,11 +59,9 @@
                                         (assoc :intensity intensity))))}]]
          ;; Other Observations
          [grid {:item true :xs 12}
-          [uncontrolled-text-area-field
+          [bound-text-field state (conj path :other_observations)
            {:label "Other Observations"
-            :initial-value (:other_observations appearance)
+            :multiline true
             :rows 2
-            :helper-text "e.g. legs/tears, deposit, pétillance, bubbles"
-            :reset-key (str "other-obs-"
-                            (hash (:other_observations appearance)))
-            :input-ref other-observations-ref}]]]]]])))
+            :helper-text
+            "e.g. legs/tears, deposit, pétillance, bubbles"}]]]]]])))

@@ -133,11 +133,9 @@
       (request-ai-reply! app-state is-sending? cancel-fn-atom image))))
 
 (defn commit-local-edit!
-  [app-state editing-message-id message-ref on-edit-complete is-sending?
-   new-history]
+  [app-state editing-message-id on-edit-complete is-sending? new-history]
   (set-messages! app-state new-history)
   (reset! editing-message-id nil)
-  (when @message-ref (set! (.-value @message-ref) ""))
   (swap! app-state update :chat dissoc :draft-message)
   (chat-utils/set-scroll-intent! app-state {:type :bottom})
   (when on-edit-complete (on-edit-complete))
@@ -159,65 +157,57 @@
   data)
 
 (defn handle-edit-send
-  [app-state editing-message-id message-ref is-sending? cancel-fn-atom
+  [app-state editing-message-id message-text is-sending? cancel-fn-atom
    on-edit-complete]
-  (when @message-ref
-    (let [message-text (.-value @message-ref)]
-      (if-let [message-idx (chat-utils/find-message-index (current-messages
-                                                           app-state)
-                                                          @editing-message-id)]
-        (let [current (current-messages app-state)
-              original-message (nth current message-idx)
-              prior (subvec (vec current) 0 message-idx)
-              note
-              (let [wanted (chat-context/context-note app-state prior)
-                    existing (:context-note original-message)]
-                ;; Keep the snapshot Claude already saw when the edit
-                ;; leaves the wines unchanged
-                (if (chat-context/same-note? wanted existing) existing wanted))
-              updated-local (-> original-message
-                                (assoc :text message-text)
-                                (with-context-note note))
-              new-history (conj prior updated-local)
-              conversation-id (get-in @app-state
-                                      [:chat :active-conversation-id])
-              message-db-id (:id original-message)]
-          (commit-local-edit! app-state
-                              editing-message-id
-                              message-ref
-                              on-edit-complete
-                              is-sending?
-                              new-history)
-          (let [follow-up
-                #(request-ai-reply! app-state is-sending? cancel-fn-atom)
-                handle-update-success
-                (fn [data]
-                  (apply-server-edit! app-state message-idx data)
-                  (follow-up))
-                ;; The failure itself already shows in the chat dialog.
-                handle-update-error (fn [_]
-                                      (reset! is-sending? false)
-                                      (when (integer? conversation-id)
-                                        (api/fetch-conversation-messages!
-                                         app-state
-                                         conversation-id)))]
-            (if (and (integer? conversation-id) (integer? message-db-id))
-              (.then (api/update-conversation-message! app-state
-                                                       conversation-id
-                                                       message-db-id
-                                                       {:content message-text
-                                                        :context_note note
-                                                        :truncate_after? true})
-                     handle-update-success
-                     handle-update-error)
-              (do (tap> ["conversation-message-update-skipped"
-                         {:conversation-id conversation-id
-                          :message-id message-db-id}])
-                  (follow-up)))))
-        (do (reset! editing-message-id nil)
-            (set! (.-value @message-ref) "")
-            (swap! app-state update :chat dissoc :draft-message)
-            (when on-edit-complete (on-edit-complete)))))))
+  (if-let [message-idx (chat-utils/find-message-index (current-messages
+                                                       app-state)
+                                                      @editing-message-id)]
+    (let [current (current-messages app-state)
+          original-message (nth current message-idx)
+          prior (subvec (vec current) 0 message-idx)
+          note (let [wanted (chat-context/context-note app-state prior)
+                     existing (:context-note original-message)]
+                 ;; Keep the snapshot Claude already saw when the edit
+                 ;; leaves the wines unchanged
+                 (if (chat-context/same-note? wanted existing) existing wanted))
+          updated-local (-> original-message
+                            (assoc :text message-text)
+                            (with-context-note note))
+          new-history (conj prior updated-local)
+          conversation-id (get-in @app-state [:chat :active-conversation-id])
+          message-db-id (:id original-message)]
+      (commit-local-edit! app-state
+                          editing-message-id
+                          on-edit-complete
+                          is-sending?
+                          new-history)
+      (let [follow-up #(request-ai-reply! app-state is-sending? cancel-fn-atom)
+            handle-update-success
+            (fn [data]
+              (apply-server-edit! app-state message-idx data)
+              (follow-up))
+            ;; The failure itself already shows in the chat dialog.
+            handle-update-error
+            (fn [_]
+              (reset! is-sending? false)
+              (when (integer? conversation-id)
+                (api/fetch-conversation-messages! app-state conversation-id)))]
+        (if (and (integer? conversation-id) (integer? message-db-id))
+          (.then (api/update-conversation-message! app-state
+                                                   conversation-id
+                                                   message-db-id
+                                                   {:content message-text
+                                                    :context_note note
+                                                    :truncate_after? true})
+                 handle-update-success
+                 handle-update-error)
+          (do (tap> ["conversation-message-update-skipped"
+                     {:conversation-id conversation-id
+                      :message-id message-db-id}])
+              (follow-up)))))
+    (do (reset! editing-message-id nil)
+        (swap! app-state update :chat dissoc :draft-message)
+        (when on-edit-complete (on-edit-complete)))))
 
 (defn ask-again!
   "Answer the question the conversation ends on."
@@ -263,10 +253,9 @@
        (fn [_])))))
 
 (defn clear-chat!
-  ([app-state] (clear-chat! app-state nil nil))
-  ([app-state message-ref pending-image]
+  ([app-state] (clear-chat! app-state nil))
+  ([app-state pending-image]
    (set-messages! app-state [])
-   (when (and message-ref @message-ref) (set! (.-value @message-ref) ""))
    (when pending-image (reset! pending-image nil))
    (swap! app-state (fn [state]
                       (-> state
@@ -279,9 +268,7 @@
    (chat-context/start-fresh! app-state)))
 
 (defn close-chat!
-  [app-state message-ref]
-  (when-let [node @message-ref]
-    (swap! app-state assoc-in [:chat :draft-message] (.-value node)))
+  [app-state]
   ;; Unwinding the entry the FAB pushed is what closes the chat. Without
   ;; the param there is no such entry, and going back would leave the page.
   (if (nav/modal-in-url? :chat)

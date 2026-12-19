@@ -17,6 +17,27 @@
     [wine-cellar.views.components.form :refer [select-field]]
     [wine-cellar.views.components.wine-color :refer [wine-color-display]]))
 
+;; The free-text box of each WSET section. The boxes read their own cursors
+;; (bound-text-field), so the forms render from wset data without them: a
+;; keystroke then re-renders just the box
+(def text-keys
+  {:appearance :other_observations
+   :nose :other_observations
+   :palate :other_observations
+   :conclusions :final_comments})
+
+(defn without-text
+  "wset-data minus the free text; a section holding nothing else goes too, so
+   the first keystroke in an empty section doesn't change the result"
+  [wset-data]
+  (reduce-kv (fn [w section k]
+               (let [m (dissoc (get w section) k)]
+                 (cond (not (contains? w section)) w
+                       (empty? m) (dissoc w section)
+                       :else (assoc w section m))))
+             wset-data
+             text-keys))
+
 (defn wset-label
   "The WSET vocabulary is stored in capitals, as the spec prints it; show it
    in sentence case like the rest of the app."

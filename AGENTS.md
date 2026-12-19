@@ -39,6 +39,7 @@ Finishing a task includes shipping it — commit and push without being asked. D
 - **Theme**: Dark burgundy
 - **Reading app-state in views**: during render, read the slice you need — `@(r/cursor app-state [:k])`, or `@(r/track f app-state)` for a derived value — never `@app-state`, which re-renders the component on every change anywhere in the app. Event handlers may deref `app-state` freely. Pass children values rather than having each re-read state
 - **Text fields**: require `wine-cellar.views.components.text-field`, never `reagent-mui.material.text-field` directly — Reagent's controlled-input write-back fights Android keyboard composition (lag, doubled letters). It keeps the `:value`/`:on-change` API
+- **Text in state, not the DOM**: every text field is controlled — its text lives in app-state (or a form's own ratom) and nothing reads `.-value` off a DOM node. In forms use `bound-text-field` from `views.components.form` (`[bound-text-field state path props]`), which reads its own cursor; the form around it renders from its data minus the text (an `r/track` that dissocs it), so a keystroke re-renders only the field
 
 ## Credentials
 Local dev uses `pass` password manager (paths like `wine-cellar/anthropic-api-key`). See `docs/environment-variables.md`.

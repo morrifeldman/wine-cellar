@@ -1,14 +1,14 @@
 (ns wine-cellar.views.tasting-notes.form
   (:require [reagent.core :as r]
             [reagent-mui.material.grid :refer [grid]]
-            [wine-cellar.views.components.text-field :as mui-text-field]
             [wine-cellar.api :as api]
             [wine-cellar.utils.formatting :refer [format-date-iso today-iso]]
             [wine-cellar.common :as common]
             [wine-cellar.views.components.form :refer
-             [checkbox-field date-field form-actions form-container form-row
-              number-field select-field]]
+             [bound-text-field checkbox-field date-field form-actions
+              form-container form-row number-field select-field]]
             [reagent-mui.material.divider :refer [divider]]
+            [wine-cellar.views.components.wset-shared :as wset-shared]
             [wine-cellar.views.components.wset-appearance :refer
              [wset-appearance-section]]
             [wine-cellar.views.components.wset-nose :refer [wset-nose-section]]
@@ -45,9 +45,11 @@
 
 (defn- note-without-text
   "The note being edited, minus its free text. The form renders from this so
-   that typing in the notes box re-renders only that box."
+   that typing in a text box re-renders only that box."
   [app-state]
-  (dissoc @(r/cursor app-state [:new-tasting-note]) :notes))
+  (-> @(r/cursor app-state [:new-tasting-note])
+      (dissoc :notes)
+      (update :wset_data wset-shared/without-text)))
 
 (defn- get-form-state
   [app-state]
@@ -72,90 +74,56 @@
     (initialize-new-note! app-state wine-id)))
 
 (defn- notes-field
-  "The free-text notes. Reads only its own slice of app-state, so a keystroke
-   re-renders this box and nothing else."
   [app-state wset-mode?]
-  [mui-text-field/text-field
+  [bound-text-field app-state [:new-tasting-note :notes]
    {:multiline true
     :rows 12
-    :fullWidth true
-    :variant "outlined"
-    :size "small"
-    :margin "dense"
     :required (not wset-mode?)
-    :value (or @(r/cursor app-state [:new-tasting-note :notes]) "")
-    :on-change
-    #(swap! app-state assoc-in [:new-tasting-note :notes] (.. % -target -value))
-    :sx {"& .MuiOutlinedInput-root"
-         {:backgroundColor "container.main" :border "none" :borderRadius 2}}
+    :sx {"& .MuiOutlinedInput-root" {:border "none" :borderRadius 2}}
     :placeholder (if wset-mode?
                    "Enter your tasting notes here... (Optional)"
                    "Enter your tasting notes here...")}])
 
 (defn- collect-note-data
-  "Build note-data map from form state and the WSET sections' DOM refs."
-  [updated-note other-obs-ref nose-obs-ref palate-obs-ref final-ref]
-  (let [wset? (get-in updated-note [:wset_data :note_type])
-        read-ref #(when (and wset? @%) (.-value @%))
-        other-text (read-ref other-obs-ref)
-        nose-text (read-ref nose-obs-ref)
-        palate-text (read-ref palate-obs-ref)
-        final-text (read-ref final-ref)
-        updated
-        (cond-> updated-note
-          other-text (assoc-in [:wset_data :appearance :other_observations]
-                      other-text)
-          nose-text (assoc-in [:wset_data :nose :other_observations] nose-text)
-          palate-text (assoc-in [:wset_data :palate :other_observations]
-                       palate-text)
-          final-text (assoc-in [:wset_data :conclusions :final_comments]
-                      final-text))]
-    (-> updated
-        (update :rating (fn [r] (if (string? r) (js/parseInt r) r)))
-        (dissoc :wine-id :note-id))))
+  [note]
+  (-> note
+      (update :rating (fn [r] (if (string? r) (js/parseInt r) r)))
+      (dissoc :wine-id :note-id)))
 
 (defn- wset-sections
-  [app-state updated-note style-info other-obs-ref nose-obs-ref palate-obs-ref
-   final-ref]
-  [form-row
-   [grid {:container true :spacing 2}
-    [grid {:item true :xs 12}
-     [wset-appearance-section
-      {:appearance (get-in updated-note [:wset_data :appearance] {})
-       :style-info style-info
-       :other-observations-ref other-obs-ref
-       :on-change #(swap! app-state assoc-in
-                     [:new-tasting-note :wset_data :appearance]
-                     %)}]]
-    [grid {:item true :xs 12}
-     [wset-nose-section
-      {:nose (get-in updated-note [:wset_data :nose] {})
-       :other-observations-ref nose-obs-ref
-       :on-change
-       #(swap! app-state assoc-in [:new-tasting-note :wset_data :nose] %)}]]
-    [grid {:item true :xs 12}
-     [wset-palate-section
-      {:palate (get-in updated-note [:wset_data :palate] {})
-       :style-info style-info
-       :other-observations-ref palate-obs-ref
-       :nose (get-in updated-note [:wset_data :nose] {})
-       :on-change
-       #(swap! app-state assoc-in [:new-tasting-note :wset_data :palate] %)}]]
-    [grid {:item true :xs 12}
-     [wset-conclusions-section
-      {:conclusions (get-in updated-note [:wset_data :conclusions] {})
-       :final-comments-ref final-ref
-       :on-change #(swap! app-state assoc-in
-                     [:new-tasting-note :wset_data :conclusions]
-                     %)}]]]])
+  [app-state updated-note style-info]
+  (let [section (fn [k] (get-in updated-note [:wset_data k] {}))
+        path (fn [k] [:new-tasting-note :wset_data k])]
+    [form-row
+     [grid {:container true :spacing 2}
+      [grid {:item true :xs 12}
+       [wset-appearance-section
+        {:appearance (section :appearance)
+         :style-info style-info
+         :state app-state
+         :path (path :appearance)}]]
+      [grid {:item true :xs 12}
+       [wset-nose-section
+        {:nose (section :nose) :state app-state :path (path :nose)}]]
+      [grid {:item true :xs 12}
+       [wset-palate-section
+        {:palate (section :palate)
+         :style-info style-info
+         :nose (section :nose)
+         :state app-state
+         :path (path :palate)}]]
+      [grid {:item true :xs 12}
+       [wset-conclusions-section
+        {:conclusions (section :conclusions)
+         :state app-state
+         :path (path :conclusions)}]]]]))
 
 ;; TODO -- add type for external tasting notes
 (defn tasting-note-form
   [app-state wine-id & [on-close]]
   (r/with-let
-   [last-wine-id (r/atom nil) last-note-id (r/atom nil) other-obs-ref
-    (r/atom nil) nose-obs-ref (r/atom nil) palate-obs-ref (r/atom nil) final-ref
-    (r/atom nil) wset-expanded? (r/atom false)]
+   [last-wine-id (r/atom nil) last-note-id (r/atom nil) wset-expanded?
+    (r/atom false)]
    (let [form-state (get-form-state app-state)]
      (handle-form-initialization! app-state
                                   wine-id
@@ -175,16 +143,9 @@
        [form-container
         {:title (if editing? "Edit Tasting Note" "Add Tasting Note")
          :on-submit
-         ;; re-read :new-tasting-note at submit time — a blur-committed
-         ;; field
-         ;; (e.g. Source) swaps app-state after this render's updated-note
-         ;; was captured, and the submit click can beat the re-render
-         #(let [note-data (collect-note-data @(r/cursor app-state
-                                                        [:new-tasting-note])
-                                             other-obs-ref
-                                             nose-obs-ref
-                                             palate-obs-ref
-                                             final-ref)]
+         ;; the whole note, text included — updated-note leaves the text
+         ;; out
+         #(let [note-data (collect-note-data (:new-tasting-note @app-state))]
             (swap! app-state assoc :submitting-note? true)
             (if editing?
               (do (api/update-tasting-note app-state
@@ -234,9 +195,7 @@
                      :palate {}
                      :conclusions {}})
                   (reset! wset-expanded? true)))}]]
-        (when wset-mode?
-          [wset-sections app-state updated-note style-info other-obs-ref
-           nose-obs-ref palate-obs-ref final-ref])
+        (when wset-mode? [wset-sections app-state updated-note style-info])
         (when (and wset-mode? @wset-expanded?)
           [form-row [divider {:sx {:my 2 :borderColor "rating.medium"}}]])
         [form-row

@@ -42,8 +42,7 @@
     [wine-cellar.views.components :refer
      [editable-text-field editable-autocomplete-field search-text-field
       detail-section]]
-    [wine-cellar.views.components.form :refer
-     [ref-value uncontrolled-text-field uncontrolled-text-area-field]]
+    [wine-cellar.views.components.form :refer [bound-text-field text-field]]
     [wine-cellar.api :as api]
     [wine-cellar.views.components.confirm :refer [confirm!]]
     [wine-cellar.dom :as dom]
@@ -84,36 +83,25 @@
     (nav/go-bar-inventory-items! ids)))
 
 (defn- make-row
-  "Row-structure entry for an ingredient: stable identity + initial values +
-   DOM refs. The typed text lives only in the DOM until save."
+  "Ingredient row in the form's draft: a stable identity for its React key,
+   and the ingredient itself, which keeps keys like :spirit and
+   :inventory_item_ids that the form doesn't show"
   [ingredient]
-  {:row-id (random-uuid)
-   :ingredient ingredient ; preserves keys like :spirit,
-                          ; :inventory_item_ids
-   :name-ref (r/atom nil)
-   :amount-ref (r/atom nil)
-   :unit-ref (r/atom nil)})
+  {:row-id (random-uuid) :ingredient ingredient})
 
 (defn- ingredient-row
-  [{:keys [ingredient name-ref amount-ref unit-ref]} on-remove]
+  [draft idx on-remove]
   [box {:sx {:display "flex" :gap 1 :mb 1 :alignItems "center"}}
-   [uncontrolled-text-field
-    {:label "Ingredient"
-     :initial-value (:name ingredient)
-     :input-ref name-ref
-     :sx {:flex 3}}]
-   [uncontrolled-text-field
-    {:label "Amount"
-     :initial-value (:amount ingredient)
-     :input-ref amount-ref
-     :sx {:flex 2}}]
-   [uncontrolled-text-field
-    {:label "Unit"
-     :initial-value (:unit ingredient)
-     :input-ref unit-ref
-     :sx {:flex 1.5}}]
+   [bound-text-field draft [:rows idx :ingredient :name]
+    {:label "Ingredient" :sx {:flex 3}}]
+   [bound-text-field draft [:rows idx :ingredient :amount]
+    {:label "Amount" :sx {:flex 2}}]
+   [bound-text-field draft [:rows idx :ingredient :unit]
+    {:label "Unit" :sx {:flex 1.5}}]
    [icon-button {:size "small" :color "error" :on-click on-remove}
     [delete {:fontSize "small"}]]])
+
+(defn- row-ids [draft] (mapv :row-id (:rows @draft)))
 
 (defn recipe-form
   [app-state]
@@ -122,14 +110,19 @@
     (if editing-id
       (first (filter #(= (:id %) editing-id)
                      @(r/cursor app-state [:bar :recipes])))
-      @(r/cursor app-state [:bar :new-recipe])) rows
-    (r/atom (mapv make-row (:ingredients recipe))) name-ref (r/atom nil)
-    source-ref (r/atom nil) tags-ref (r/atom nil) caption-ref (r/atom nil)
-    description-ref (r/atom nil) instructions-ref (r/atom nil) notes-ref
-    (r/atom nil) add-ingredient! #(swap! rows conj (make-row {}))
+      @(r/cursor app-state [:bar :new-recipe])) draft
+    (r/atom (-> (select-keys recipe
+                             [:name :source :caption :description :instructions
+                              :notes])
+                (assoc :tags (when (seq (:tags recipe))
+                               (str/join ", " (:tags recipe)))
+                       :rows (mapv make-row (:ingredients recipe)))))
+    add-ingredient! #(swap! draft update :rows conj (make-row {}))
     remove-ingredient!
     (fn [row-id]
-      (swap! rows (fn [rs] (vec (remove #(= (:row-id %) row-id) rs))))) cancel!
+      (swap! draft update
+        :rows
+        (fn [rs] (vec (remove #(= (:row-id %) row-id) rs))))) cancel!
     (fn []
       (if editing-id
         (swap! app-state assoc-in [:bar :editing-recipe-id] nil)
@@ -138,27 +131,14 @@
     submit!
     (fn [e]
       (.preventDefault e)
-      (let [ingredients (mapv (fn [{:keys [ingredient name-ref amount-ref
-                                           unit-ref]}]
-                                (assoc ingredient
-                                       :name (ref-value name-ref)
-                                       :amount (ref-value amount-ref)
-                                       :unit (ref-value unit-ref)))
-                              @rows)
-            tags-raw (or (ref-value tags-ref) "")
+      (let [{:keys [rows] tags-raw :tags :as fields} @draft
             tags (when (seq tags-raw) (mapv str/trim (str/split tags-raw #",")))
             ;; Timers are left out so the server reads them again from
             ;; edited instructions; sending the old ones back would keep
             ;; them.
-            payload (assoc (dissoc recipe :timers)
-                           :name (ref-value name-ref)
-                           :source (ref-value source-ref)
-                           :caption (ref-value caption-ref)
-                           :description (ref-value description-ref)
-                           :instructions (ref-value instructions-ref)
-                           :notes (ref-value notes-ref)
-                           :tags tags
-                           :ingredients ingredients)]
+            payload (merge (dissoc recipe :timers)
+                           (dissoc fields :rows)
+                           {:tags tags :ingredients (mapv :ingredient rows)})]
         ;; Saving an edit drops :editing-recipe-id, and the URL still names
         ;; the recipe, so its detail view comes back on its own.
         (if editing-id
@@ -171,62 +151,35 @@
       (if editing-id "Edit Recipe" "Add Recipe")]
      [box {:sx {:display "flex" :gap 1.5 :flexWrap "wrap"}}
       [box {:sx {:flex "2 1 200px"}}
-       [uncontrolled-text-field
-        {:label "Recipe Name"
-         :initial-value (:name recipe)
-         :input-ref name-ref
-         :sx {:width "100%"}}]]
+       [bound-text-field draft [:name] {:label "Recipe Name"}]]
       [box {:sx {:flex "1 1 200px"}}
-       [uncontrolled-text-field
-        {:label "Source"
-         :initial-value (:source recipe)
-         :input-ref source-ref
-         :sx {:width "100%"}}]]
+       [bound-text-field draft [:source] {:label "Source"}]]
       [box {:sx {:flex "1 1 200px"}}
-       [uncontrolled-text-field
-        {:label "Tags (comma-separated)"
-         :initial-value (when (seq (:tags recipe))
-                          (str/join ", " (:tags recipe)))
-         :input-ref tags-ref
-         :sx {:width "100%"}}]]
+       [bound-text-field draft [:tags] {:label "Tags (comma-separated)"}]]
       [box {:sx {:flex "3 1 400px"}}
-       [uncontrolled-text-field
+       [bound-text-field draft [:caption]
         {:label "Caption"
-         :initial-value (:caption recipe)
-         :helper-text "One-line summary shown on the recipe card"
-         :input-ref caption-ref
-         :sx {:width "100%"}}]]
+         :helper-text "One-line summary shown on the recipe card"}]]
       [box {:sx {:flex "3 1 400px"}}
-       [uncontrolled-text-area-field
-        {:label "Description"
-         :initial-value (:description recipe)
-         :min-rows 3
-         :max-rows 12
-         :input-ref description-ref
-         :sx {:width "100%"}}]]]
+       [bound-text-field draft [:description]
+        {:label "Description" :multiline true :min-rows 3 :max-rows 12}]]]
      [typography {:variant "subtitle2" :sx {:mb 1 :mt 0.5 :fontWeight 600}}
       "Ingredients"]
-     (for [{:keys [row-id] :as row} @rows]
-       ^{:key (str row-id)} [ingredient-row row #(remove-ingredient! row-id)])
+     ;; only the row ids here: typing in a row must not re-render the form
+     (map-indexed (fn [idx row-id]
+                    ^{:key (str row-id)}
+                    [ingredient-row draft idx #(remove-ingredient! row-id)])
+                  @(r/track row-ids draft))
      [button
       {:variant "outlined"
        :size "small"
        :start-icon (r/as-element [add])
        :on-click add-ingredient!
        :sx {:mb 2}} "Add Ingredient"]
-     [uncontrolled-text-area-field
-      {:label "Instructions"
-       :initial-value (:instructions recipe)
-       :rows 4
-       :input-ref instructions-ref
-       :sx {:width "100%" :mb 1}}]
-     [uncontrolled-text-area-field
-      {:label "Notes"
-       :initial-value (:notes recipe)
-       :min-rows 3
-       :max-rows 12
-       :input-ref notes-ref
-       :sx {:width "100%" :mb 1}}]
+     [bound-text-field draft [:instructions]
+      {:label "Instructions" :multiline true :rows 4 :sx {:mb 1}}]
+     [bound-text-field draft [:notes]
+      {:label "Notes" :multiline true :min-rows 3 :max-rows 12 :sx {:mb 1}}]
      [box {:sx {:display "flex" :gap 1 :justifyContent "flex-end"}}
       [button {:variant "outlined" :on-click cancel!} "Cancel"]
       [button {:type "submit" :variant "contained" :color "primary"}
@@ -672,10 +625,17 @@
     :blurb (or (:caption recipe) (:description recipe))
     :on-click #(nav/go-bar-recipe! (:id recipe))}])
 
+(defn- recipe-name-field
+  [edited-name default-name]
+  [text-field
+   {:label "Recipe Name"
+    :value (or @edited-name default-name)
+    :on-change #(reset! edited-name %)}])
+
 (defn save-recipe-dialog
   [_app-state]
   (let [selected (r/atom nil)
-        dialog-name-ref (r/atom nil)]
+        edited-name (r/atom nil)]
     (fn [app-state]
       (let [save-state @(r/cursor app-state [:chat :save-recipe])
             open? (boolean (:open? save-state))
@@ -683,6 +643,7 @@
             multi? (> (count recipes) 1)
             close! (fn []
                      (reset! selected nil)
+                     (reset! edited-name nil)
                      (swap! app-state assoc-in [:chat :save-recipe] {}))
             _ (when (and open? (nil? @selected) (seq recipes))
                 (reset! selected (set (range (count recipes)))))
@@ -694,7 +655,9 @@
                                      recipe
                                      (assoc recipe
                                             :name
-                                            (or (ref-value dialog-name-ref)
+                                            (or (some-> @edited-name
+                                                        str/trim
+                                                        not-empty)
                                                 (:name recipe))))]
                         (api/create-cocktail-recipe
                          app-state
@@ -737,12 +700,7 @@
                      (str (count (:ingredients recipe)) " ingredients")]])}]])
              recipes)
             (let [recipe (first recipes)]
-              [:<>
-               [uncontrolled-text-field
-                {:label "Recipe Name"
-                 :initial-value (:name recipe)
-                 :reset-key (str "save-recipe-" (:name recipe))
-                 :input-ref dialog-name-ref}]
+              [:<> [recipe-name-field edited-name (:name recipe)]
                (when (seq (:ingredients recipe))
                  [:<>
                   [typography {:variant "subtitle2" :sx {:mt 1.5 :mb 0.5}}

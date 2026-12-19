@@ -6,17 +6,20 @@
             [reagent-mui.material.icon-button :refer [icon-button]]
             [reagent-mui.icons.expand-more :refer [expand-more]]
             [wine-cellar.common :refer [wset-lexicon]]
-            [wine-cellar.views.components.form :refer
-             [uncontrolled-text-area-field]]
+            [wine-cellar.views.components.form :refer [bound-text-field]]
             [wine-cellar.views.components.wset-shared :refer
              [characteristics-section radio-group-field]]))
 
 (defn wset-nose-section
-  "WSET Level 3 Nose section component"
-  [{:keys [nose on-change other-observations-ref]}]
+  "WSET Level 3 Nose section component. Edits go to path in state; pass the
+   section without its free text (wset-shared/without-text)"
+  [{:keys [nose state path]}]
   (r/with-let
    [expanded? (r/atom false)]
-   (let [update-field (fn [field value] (on-change (assoc nose field value)))]
+   (let [;; merge: the section map comes without its free text, which
+         ;; must survive edits to the other fields
+         on-change #(swap! state update-in path merge %)
+         update-field (fn [field value] (on-change (assoc nose field value)))]
      [grid {:container true :spacing 2}
       ;; Section Header with collapse toggle
       [grid {:item true :xs 12}
@@ -60,10 +63,8 @@
            :on-change #(update-field :aroma-characteristics %)}]
          ;; Other Observations
          [grid {:item true :xs 12}
-          [uncontrolled-text-area-field
+          [bound-text-field state (conj path :other_observations)
            {:label "Other Observations"
-            :initial-value (:other_observations nose)
+            :multiline true
             :rows 2
-            :helper-text "Additional notes about the nose"
-            :reset-key (str "nose-obs-" (hash (:other_observations nose)))
-            :input-ref other-observations-ref}]]]]]])))
+            :helper-text "Additional notes about the nose"}]]]]]])))

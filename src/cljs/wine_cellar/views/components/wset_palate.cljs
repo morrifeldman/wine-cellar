@@ -8,17 +8,20 @@
             [reagent-mui.icons.expand-more :refer [expand-more]]
             [reagent-mui.icons.content-copy :refer [content-copy]]
             [wine-cellar.common :refer [wset-lexicon]]
-            [wine-cellar.views.components.form :refer
-             [uncontrolled-text-area-field]]
+            [wine-cellar.views.components.form :refer [bound-text-field]]
             [wine-cellar.views.components.wset-shared :refer
              [characteristics-section radio-group-field]]))
 
 (defn wset-palate-section
-  "WSET Level 3 Palate Assessment Component"
-  [{:keys [palate style-info on-change other-observations-ref nose]}]
+  "WSET Level 3 Palate Assessment Component. Edits go to path in state; pass the
+   section without its free text (wset-shared/without-text)"
+  [{:keys [palate style-info state path nose]}]
   (r/with-let
    [expanded? (r/atom false)]
-   (let [update-field (fn [field value] (on-change (assoc palate field value)))]
+   (let [;; merge: the section map comes without its free text, which
+         ;; must survive edits to the other fields
+         on-change #(swap! state update-in path merge %)
+         update-field (fn [field value] (on-change (assoc palate field value)))]
      [grid {:container true :spacing 2}
       ;; Section Header with collapse toggle
       [grid {:item true :xs 12}
@@ -101,13 +104,11 @@
             :on-change #(update-field :flavor-characteristics %)}]]
          ;; Other Observations
          [grid {:item true :xs 12}
-          [uncontrolled-text-area-field
+          [bound-text-field state (conj path :other_observations)
            {:label "Other Observations"
-            :initial-value (:other_observations palate)
+            :multiline true
             :rows 3
-            :helper-text "Additional notes about the palate"
-            :reset-key (str "palate-obs-" (hash (:other_observations palate)))
-            :input-ref other-observations-ref}]]
+            :helper-text "Additional notes about the palate"}]]
          ;; Finish
          [grid {:item true :xs 12 :sm 6}
           [radio-group-field

@@ -13,8 +13,8 @@
             [wine-cellar.utils.vintage :as vintage]
             [wine-cellar.views.components.form :refer
              [currency-field date-field form-actions form-container form-divider
-              form-row number-field ref-value select-field smart-select-field
-              uncontrolled-text-area-field uncontrolled-text-field year-field]]
+              form-row number-field select-field smart-select-field
+              bound-text-field year-field]]
             [wine-cellar.views.components.image-upload :refer [image-upload]]
             [wine-cellar.views.wines.varieties :refer
              [label-varieties->new-wine new-wine-varieties]]
@@ -114,15 +114,44 @@
                   str/trim)]
     (when (seq t) t)))
 
+;; The free-text fields each read their own cursor, so typing re-renders just
+;; that field; the rest of the form renders from :new-wine without them
+(def ^:private text-keys [:producer :name :tasting_window_commentary :location])
+
+(defn- wine-without-text
+  [app-state]
+  (apply dissoc (:new-wine @app-state) text-keys))
+
+(defn- has-producer?
+  [app-state]
+  (some? (clean-str (get-in @app-state [:new-wine :producer]))))
+
+(defn- wine-text-field
+  [app-state k props]
+  [bound-text-field app-state [:new-wine k] props])
+
+(defn- location-field
+  [app-state]
+  ;; validate once the user leaves the field, not on every keystroke — "B"
+  ;; is a fine start to "B3"
+  (r/with-let
+   [show-error? (r/atom false)]
+   (let [location (clean-str @(r/cursor app-state [:new-wine :location]))]
+     [wine-text-field app-state :location
+      {:label "Location"
+       :helper-text
+       "A letter and a number, like B3. Leave empty for a restaurant or tasting."
+       :error (boolean (and @show-error?
+                            location
+                            (not (common/valid-location? location))))
+       :on-focus #(reset! show-error? false)
+       :on-blur #(reset! show-error? true)}])))
+
 (defn wine-form
   [app-state]
-  (let [new-wine @(r/cursor app-state [:new-wine])
+  (let [new-wine @(r/track wine-without-text app-state)
         classifications @(r/cursor app-state [:classifications])
         submitting? @(r/cursor app-state [:submitting-wine?])
-        window-commentary-ref (r/atom nil)
-        producer-ref (r/atom nil)
-        name-ref (r/atom nil)
-        location-ref (r/atom nil)
         validate-wine
         (fn [new-wine]
           (cond (not (valid-name-producer? new-wine))
@@ -145,35 +174,25 @@
                 :else nil))
         submit-handler
         (fn []
-          ;; re-read :new-wine at submit time and merge the uncontrolled
-          ;; fields' DOM values — they aren't in app-state while typing,
-          ;; and blur commits can land after this render's closure was
-          ;; captured
-          (let [new-wine
-                (cond-> @(r/cursor app-state [:new-wine])
-                  @producer-ref (assoc :producer
-                                       (clean-str (ref-value producer-ref)))
-                  @name-ref (assoc :name (clean-str (ref-value name-ref)))
-                  @location-ref (assoc :location
-                                       (clean-str (ref-value location-ref))))
+          ;; the text fields hold raw input; trim them here, blank → nil
+          (let [new-wine (reduce (fn [w k] (update w k clean-str))
+                                 (:new-wine @app-state)
+                                 text-keys)
                 ;; drop nil-valued keys — the API schema accepts absent
                 ;; optional fields but rejects explicit nulls (e.g. :name)
                 new-wine (into {} (remove (comp nil? val)) new-wine)]
             (if-let [error (validate-wine new-wine)]
               (swap! app-state assoc :error error)
               (do (swap! app-state assoc :submitting-wine? true)
-                  ;; Extract tasting window commentary from ref
-                  (let [commentary (when @window-commentary-ref
-                                     (.-value @window-commentary-ref))]
-                    (api/create-wine
-                     app-state
-                     (-> new-wine
-                         (update :price js/parseFloat)
-                         (update :vintage (fn [v] (js/parseInt v 10)))
-                         (update :quantity (fn [q] (js/parseInt q 10)))
-                         (update :original_quantity
-                                 (fn [_] (js/parseInt (:quantity new-wine) 10)))
-                         (assoc :tasting_window_commentary commentary))))))))]
+                  (api/create-wine
+                   app-state
+                   (-> new-wine
+                       (update :price js/parseFloat)
+                       (update :vintage (fn [v] (js/parseInt v 10)))
+                       (update :quantity (fn [q] (js/parseInt q 10)))
+                       (update :original_quantity
+                               (fn [_]
+                                 (js/parseInt (:quantity new-wine) 10)))))))))]
     [form-container {:title "Add a wine" :on-submit submit-handler}
      ;; Wine Label Images Section
      [form-divider "Label photos"]
@@ -235,24 +254,10 @@
      ;; Basic Information Section
      [form-divider "The wine"]
      [form-row
-      ;; uncontrolled: text lives in the DOM; blur commits to app-state
-      ;; (for the Suggest button's ready? gate) and the reset-key remounts
-      ;; the field when Analyze Label fills in a new value
-      [uncontrolled-text-field
-       {:label "Producer"
-        :initial-value (:producer new-wine)
-        :reset-key (str "producer-" (:producer new-wine))
-        :input-ref producer-ref
-        :helper-text "Fill in a producer, a name, or both"
-        :on-blur
-        #(swap! app-state assoc-in [:new-wine :producer] (clean-str %))}]
-      [uncontrolled-text-field
-       {:label "Name"
-        :initial-value (:name new-wine)
-        :reset-key (str "name-" (:name new-wine))
-        :input-ref name-ref
-        :helper-text "Fill in a producer, a name, or both"
-        :on-blur #(swap! app-state assoc-in [:new-wine :name] (clean-str %))}]
+      [wine-text-field app-state :producer
+       {:label "Producer" :helper-text "Fill in a producer, a name, or both"}]
+      [wine-text-field app-state :name
+       {:label "Name" :helper-text "Fill in a producer, a name, or both"}]
       [select-field
        {:label "Style"
         :value (:style new-wine)
@@ -352,7 +357,7 @@
      [form-row [dosage app-state new-wine]]
      [form-row
       (let [suggesting? @(r/cursor app-state [:suggesting-drinking-window?])
-            ready? (and (:producer new-wine)
+            ready? (and @(r/track has-producer? app-state)
                         (:country new-wine)
                         (:region new-wine)
                         (:style new-wine))]
@@ -366,11 +371,7 @@
             :disabled? (not ready?)
             :on-click
             (fn []
-              ;; fresh deref — the blur commit that enabled this button may
-              ;; have landed after this render's new-wine was captured
-              (-> (api/suggest-drinking-window app-state
-                                               @(r/cursor app-state
-                                                          [:new-wine]))
+              (-> (api/suggest-drinking-window app-state (:new-wine @app-state))
                   (.then
                    (fn [result]
                      (let [window-reason (str "Drinking window suggested: "
@@ -396,32 +397,11 @@
      [form-row [drink-from-year app-state new-wine]
       [drink-until-year app-state new-wine]]
      [form-row
-      [uncontrolled-text-area-field
-       {:label "Drinking window notes"
-        :rows 4
-        :initial-value (:tasting_window_commentary new-wine)
-        ;; remount when Suggest/Analyze writes a new commentary so the
-        ;; suggestion actually shows up (and isn't clobbered at submit by
-        ;; this field's stale DOM value)
-        :reset-key (str "twc-" (:tasting_window_commentary new-wine))
-        :input-ref window-commentary-ref}]]
+      [wine-text-field app-state :tasting_window_commentary
+       {:label "Drinking window notes" :multiline true :rows 4}]]
      ;; Additional Information Section
      [form-divider "Purchase and storage"]
-     [form-row
-      [uncontrolled-text-field
-       {:label "Location"
-        :required false
-        :initial-value (:location new-wine)
-        :reset-key (str "location-" (:location new-wine))
-        :input-ref location-ref
-        :helper-text
-        "A letter and a number, like B3. Leave empty for a restaurant or tasting."
-        ;; validates on blur (when the commit lands in app-state)
-        :error (boolean (and (seq (:location new-wine))
-                             (not (common/valid-location? (:location
-                                                           new-wine)))))
-        :on-blur
-        #(swap! app-state assoc-in [:new-wine :location] (clean-str %))}]
+     [form-row [location-field app-state]
       [number-field
        {:label "Quantity"
         :required true
