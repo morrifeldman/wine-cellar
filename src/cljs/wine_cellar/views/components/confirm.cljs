@@ -1,7 +1,8 @@
 (ns wine-cellar.views.components.confirm
   "One confirmation dialog for the whole app, in place of js/confirm: it looks
    like the rest of the app and works inside the installed PWA."
-  (:require [reagent-mui.material.button :refer [button]]
+  (:require [reagent.core :as r]
+            [reagent-mui.material.button :refer [button]]
             [reagent-mui.material.dialog :refer [dialog]]
             [reagent-mui.material.dialog-actions :refer [dialog-actions]]
             [reagent-mui.material.dialog-content :refer [dialog-content]]
@@ -24,7 +25,7 @@
   "Render once, near the root, so any view can call confirm!."
   [app-state]
   (let [{:keys [title message confirm-label danger? on-confirm] :as pending}
-        (:confirm @app-state)
+        @(r/cursor app-state [:confirm])
         close! #(swap! app-state dissoc :confirm)]
     [dialog
      {:open (boolean pending) :on-close close! :max-width "xs" :full-width true}

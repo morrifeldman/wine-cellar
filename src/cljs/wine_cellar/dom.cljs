@@ -3,17 +3,6 @@
    needs them. They live together so the view that renders an id and the code
    that looks it up can't drift apart.")
 
-(def notes-field-id "tasting-note-notes")
-
-(defn notes-field-text
-  "What is currently typed in the open tasting note's textarea, or nil when no
-   form is on screen. The field is uncontrolled — its text doesn't reach
-   app-state until submit — so asking whether the form holds unsaved work means
-   reading the DOM."
-  []
-  (some-> (.getElementById js/document notes-field-id)
-          (.-value)))
-
 (defn recipe-id [id] (str "recipe-" id))
 
 (defn spirit-id [id] (str "spirit-" id))

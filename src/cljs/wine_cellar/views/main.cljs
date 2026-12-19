@@ -65,7 +65,7 @@
 (defn- regenerate-menu-item
   [app-state close-menu! {:keys [flag api-fn label running-label noun]}]
   [menu-item
-   {:disabled (get @app-state flag)
+   {:disabled @(r/cursor app-state [flag])
     :on-click
     (fn []
       (close-menu!)
@@ -79,12 +79,12 @@
                                  " several minutes and uses AI API credits.")
                    :confirm-label "Regenerate"
                    :on-confirm #(api-fn app-state)})))}
-   (if (get @app-state flag) running-label label)])
+   (if @(r/cursor app-state [flag]) running-label label)])
 
 (defn- job-progress-card
-  [state {:keys [flag job-type running-text starting-text]}]
-  (let [running? (get state flag)
-        progress (:job-progress state)
+  [app-state {:keys [flag job-type running-text starting-text]}]
+  (let [running? @(r/cursor app-state [flag])
+        progress @(r/cursor app-state [:job-progress])
         relevant-progress (when (= (:job-type progress) job-type) progress)]
     (when running?
       [paper
@@ -123,17 +123,16 @@
   "The admin menu's actions, top to bottom. A map is a plain item (the menu
   closes, then act runs); a vector is rendered as given."
   [app-state close-menu!]
-  (let [state @app-state
-        debugging? (pd/debugging?)
-        {verbose? :enabled? verbose-updating? :updating?} (:verbose-logging
-                                                           state)
-        timers-busy? (:reextracting-recipe-timers? state)
+  (let [debugging? (pd/debugging?)
+        {verbose? :enabled? verbose-updating? :updating?}
+        @(r/cursor app-state [:verbose-logging])
+        timers-busy? @(r/cursor app-state [:reextracting-recipe-timers?])
         confirming (fn [opts] #(confirm! app-state opts))]
     (cond-> [{:label "Devices" :act nav/go-devices!}
              {:label "Grape Varieties" :act nav/go-grape-varieties!}
              {:label "Classifications" :act nav/go-classifications!}
              {:label "SQL Query" :act nav/go-admin-sql!}
-             {:label (if (:show-debug-controls? state)
+             {:label (if @(r/cursor app-state [:show-debug-controls?])
                        "Hide Debug Controls"
                        "Show Debug Controls")
               :act #(swap! app-state update :show-debug-controls? not)}
@@ -153,7 +152,7 @@
                          :act #(pd/unwatch-app-state app-state)}])
       :always
       (into
-       [{:label (if (:show-verification-checkboxes? state)
+       [{:label (if @(r/cursor app-state [:show-verification-checkboxes?])
                   "Hide Verification Checkboxes"
                   "Show Verification Checkboxes")
          :act #(swap! app-state update :show-verification-checkboxes? not)}
@@ -207,8 +206,8 @@
     {:disabled true
      :sx {:fontSize "0.875rem" :color "text.secondary" :fontFamily "monospace"}}
     (version/version-string)] [divider]
-   (let [provider (get-in @app-state [:ai :provider])
-         models (get-in @app-state [:ai :models])
+   (let [provider @(r/cursor app-state [:ai :provider])
+         models @(r/cursor app-state [:ai :models])
          model (get models provider)]
      [menu-item
       {:on-click #(provider-toggle/toggle-provider! app-state)
@@ -297,7 +296,7 @@
 
 (defn new-wine-or-list
   [app-state]
-  (let [show-form? (:show-wine-form? @app-state)]
+  (let [show-form? @(r/cursor app-state [:show-wine-form?])]
     (if (mobile?)
       [icon-button
        {:variant "contained"
@@ -324,7 +323,7 @@
 
 (defn- bar-button
   [app-state]
-  (let [active? (= (:view @app-state) :bar)]
+  (let [active? (= @(r/cursor app-state [:view]) :bar)]
     [icon-button
      {:on-click #(nav/go-bar!)
       :size "large"
@@ -345,7 +344,7 @@
    (if (mobile?)
      [box {:sx {:display "flex" :gap 1 :alignItems "center"}}
       [bar-button app-state] [more-menu app-state]]
-     (let [current-view (:view @app-state)]
+     (let [current-view @(r/cursor app-state [:view])]
        [box {:sx {:display "flex" :gap 1 :alignItems "center"}}
         [button
          {:variant "outlined" :color "primary" :onClick #(nav/go-insights!)}
@@ -371,7 +370,7 @@
 
 (defn main-app
   [app-state]
-  (let [state @app-state]
+  (let [view @(r/cursor app-state [:view])]
     ;; The extra bottom padding keeps the last card clear of the chat
     ;; button.
     [box
@@ -380,7 +379,7 @@
            :pb 10
            :maxWidth "1200px"
            :mx "auto"}}
-     (when-let [{:keys [version]} (:update-available state)]
+     (when-let [{:keys [version]} @(r/cursor app-state [:update-available])]
        [paper
         {:elevation 3
          :sx {:p 2 :mb 3 :bgcolor "warning.light" :color "warning.dark"}}
@@ -402,55 +401,55 @@
             :color "warning"
             :onClick #(swap! app-state dissoc :update-available)}
            "Remind Me Later"]]]])
-     (when-let [error (:error state)]
+     (when-let [error @(r/cursor app-state [:error])]
        [dismissable-banner
         {:text error
          :severity "error"
          :aria-label "Dismiss error"
          :on-dismiss #(swap! app-state dissoc :error)}])
-     (when-let [success (:success state)]
+     (when-let [success @(r/cursor app-state [:success])]
        [dismissable-banner
         {:text success
          :severity "success"
          :aria-label "Dismiss success"
          :on-dismiss #(swap! app-state dissoc :success)}])
-     [job-progress-card state
+     [job-progress-card app-state
       {:flag :regenerating-drinking-windows?
        :job-type :drinking-window
        :running-text "🍷 Regenerating drinking windows..."
        :starting-text "🍷 Starting drinking window regeneration..."}]
-     [job-progress-card state
+     [job-progress-card app-state
       {:flag :regenerating-wine-summaries?
        :job-type :wine-summary
        :running-text "📝 Regenerating wine summaries..."
        :starting-text "📝 Starting wine summary regeneration..."}]
-     (cond (= (:view state) :bar) [bar-page app-state]
-           (= (:view state) :grape-varieties)
-           [:div [grape-varieties-page app-state]
-            [button
-             {:variant "outlined"
-              :color "primary"
-              :on-click #(nav/go-wines!)
-              :sx {:mt 2}} "Back to Wine List"]]
-           (= (:view state) :classifications) [classifications-page app-state]
-           (= (:view state) :sensor-readings)
+     (cond (= view :bar) [bar-page app-state]
+           (= view :grape-varieties) [:div [grape-varieties-page app-state]
+                                      [button
+                                       {:variant "outlined"
+                                        :color "primary"
+                                        :on-click #(nav/go-wines!)
+                                        :sx {:mt 2}} "Back to Wine List"]]
+           (= view :classifications) [classifications-page app-state]
+           (= view :sensor-readings)
            [page-with-back-button
             {:title "Sensors" :content [sensor-readings-panel app-state]}]
-           (= (:view state) :devices) [page-with-back-button
-                                       {:title "Devices"
-                                        :content [devices-page app-state]}]
-           (= (:view state) :sql) [page-with-back-button
-                                   {:title "Admin: SQL" :content [sql-page]}]
-           (= (:view state) :blind-tastings)
+           (= view :devices) [page-with-back-button
+                              {:title "Devices"
+                               :content [devices-page app-state]}]
+           (= view :sql) [page-with-back-button
+                          {:title "Admin: SQL" :content [sql-page]}]
+           (= view :blind-tastings)
            [:div
             [page-with-back-button {:content [blind-tastings-page app-state]}]
             [blind-tasting-form-dialog app-state]
             [link-blind-tasting-dialog app-state]]
            ;; Wine views
-           (:selected-wine-id state) [:div [wine-details-section app-state]]
-           (:show-wine-form? state) [:div [top-controls app-state]
-                                     [wine-form app-state]]
+           @(r/cursor app-state [:selected-wine-id])
+           [:div [wine-details-section app-state]]
+           @(r/cursor app-state [:show-wine-form?])
+           [:div [top-controls app-state] [wine-form app-state]]
            :else [:div [top-controls app-state] [wine-list app-state]])
-     (when (:show-debug-controls? state) [debug-sidebar app-state])
-     [report-modal app-state] [wine-chat app-state]
+     (when @(r/cursor app-state [:show-debug-controls?])
+       [debug-sidebar app-state]) [report-modal app-state] [wine-chat app-state]
      [confirm-dialog app-state]]))

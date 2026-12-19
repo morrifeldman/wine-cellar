@@ -156,7 +156,7 @@
   "Renders a single chat message bubble"
   [{:keys [text is-user timestamp id]} on-edit on-fork app-state global-offset
    last-ai-id]
-  (let [chat-state (:chat @app-state)
+  (let [chat-state @(r/cursor app-state [:chat])
         search-term (:local-search-term chat-state)
         current-match-idx (:current-match-index chat-state 0)]
     [box
@@ -214,8 +214,8 @@
                :&:hover {:opacity 1}}
           :on-click #(on-edit id text)}
          [edit {:sx {:font-size edit-icon-size}}]])
-      (when (and (not is-user) (= :bar (:view @app-state)))
-        (let [save-state (get-in @app-state [:chat :save-recipe])
+      (when (and (not is-user) (= :bar @(r/cursor app-state [:view])))
+        (let [save-state @(r/cursor app-state [:chat :save-recipe])
               extracting? (and (:extracting? save-state)
                                (= (:message-id save-state) id))]
           [button
@@ -278,7 +278,7 @@
       :reagent-render
       (fn []
         (let [current-messages @messages-atom
-              chat-state (:chat @app-state)
+              chat-state @(r/cursor app-state [:chat])
               search-term (:local-search-term chat-state)
               prefix-match-counts
               (if (seq search-term)
@@ -300,7 +300,7 @@
            [box
             {:ref #(reset! scroll-ref %)
              :on-scroll (fn [e]
-                          (when (get-in @app-state [:chat :open?])
+                          (when @(r/cursor app-state [:chat :open?])
                             (swap! app-state assoc-in
                               [:chat :saved-scroll-pos]
                               (.. e -target -scrollTop))))
@@ -315,7 +315,7 @@
               [typography
                {:variant "body2"
                 :sx {:text-align "center" :color "text.secondary" :mt 2}}
-               (if (= :bar (:view @app-state))
+               (if (= :bar @(r/cursor app-state [:view]))
                  "Start a conversation about your bar..."
                  "Start a conversation about your wine cellar...")]
               (doall (for [[idx message] (map-indexed vector current-messages)]

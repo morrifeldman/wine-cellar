@@ -1,5 +1,6 @@
 (ns wine-cellar.views.wines.detail.fields
-  (:require [clojure.string :as str]
+  (:require [reagent.core :as r]
+            [clojure.string :as str]
             [goog.string :as gstring]
             [goog.string.format]
             [reagent-mui.material.box :refer [box]]
@@ -106,7 +107,8 @@
 
 (defn editable-ai-summary
   [app-state wine]
-  (let [force-edit-key (get-in @app-state [:force-edit-ai-summary (:id wine)])]
+  (let [force-edit-key @(r/cursor app-state
+                                  [:force-edit-ai-summary (:id wine)])]
     ^{:key (str "ai-summary-" (:id wine)
                 "-" (if force-edit-key (.getTime (js/Date.)) "view"))}
     [editable-text-field
@@ -206,7 +208,7 @@
     :tooltip (get common/field-descriptions field)
     :app-state app-state
     :wine wine
-    :classifications (:classifications @app-state)
+    :classifications @(r/cursor app-state [:classifications])
     :on-save #(api/update-wine app-state (:id wine) {field %})
     :validate-fn validate-fn
     :empty-text empty-text

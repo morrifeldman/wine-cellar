@@ -381,21 +381,19 @@
 
 
 (defn create-tasting-note
-  [app-state wine-id note notes-ref]
-  (request!
-   app-state
-   {:method :post
-    :url (str "/api/wines/by-id/" wine-id "/tasting-notes")
-    :body note
-    :error-msg "Failed to create tasting note"
-    :loading [:submitting-note?]
-    ;; The note is saved, so there is no longer any in-progress
-    ;; work for a navigation to ask about.
-    :on-success #(-> %1
-                     (update :tasting-notes (fnil conj []) %2)
-                     (assoc :new-tasting-note {} :tasting-note-baseline nil))
-    :after
-    (fn [_] (when (and notes-ref @notes-ref) (set! (.-value @notes-ref) "")))}))
+  [app-state wine-id note]
+  (request! app-state
+            {:method :post
+             :url (str "/api/wines/by-id/" wine-id "/tasting-notes")
+             :body note
+             :error-msg "Failed to create tasting note"
+             :loading [:submitting-note?]
+             ;; The note is saved, so there is no longer any in-progress
+             ;; work for a navigation to ask about.
+             :on-success #(-> %1
+                              (update :tasting-notes (fnil conj []) %2)
+                              (assoc :new-tasting-note {}
+                                     :tasting-note-baseline nil))}))
 
 (defn update-tasting-note
   [app-state wine-id note-id note]

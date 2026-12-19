@@ -18,7 +18,7 @@
 
 (defn wine-tasting-window-suggestion-buttons
   [app-state wine]
-  (when-let [suggestion (get @app-state :window-suggestion)]
+  (when-let [suggestion @(r/cursor app-state [:window-suggestion])]
     [box {:sx {:mt 2 :display "flex" :gap 1 :flexWrap "wrap"}}
      [button
       {:variant "contained"
@@ -73,7 +73,7 @@
 
 (defn wine-tasting-window-suggestion
   [app-state wine]
-  (let [suggesting? (:suggesting-drinking-window? @app-state)]
+  (let [suggesting? @(r/cursor app-state [:suggesting-drinking-window?])]
     [box {:sx {:mt 2}}
      [box {:sx {:display "flex" :alignItems "center" :flexWrap "wrap" :gap 1}}
       [ai-button app-state
@@ -100,7 +100,7 @@
                                     (str "Failed to suggest drinking window: "
                                          error))))))}]]
      [typography {:variant "body2" :sx {:mt 1}}
-      (get-in @app-state [:window-suggestion :message])]
+      @(r/cursor app-state [:window-suggestion :message])]
      [wine-tasting-window-suggestion-buttons app-state wine]]))
 
 (defn- drinking-window-modal

@@ -154,7 +154,7 @@
 (defn wine-images-section
   [app-state wine]
   (let [labels (wine-label-images app-state wine)
-        zoomed (get labels (:zoomed-image @app-state))]
+        zoomed (get labels @(r/cursor app-state [:zoomed-image]))]
     [:<>
      (when (:data zoomed)
        [image-zoom-modal (:data zoomed) (:title zoomed) (:on-remove zoomed)])
@@ -189,7 +189,7 @@
 
 (defn wine-ai-summary-section
   [app-state wine]
-  (let [generating? (:generating-ai-summary? @app-state)]
+  (let [generating? @(r/cursor app-state [:generating-ai-summary?])]
     [detail-section {:icon auto-awesome :label "Summary"}
      [box {:sx {:display "flex" :flexDirection "column" :gap 1}}
       [editable-ai-summary app-state wine]
@@ -243,8 +243,8 @@
         :sx {:mt 1 :color "text.secondary" :minWidth 0 :p 0.5}
         :on-click #(nav/open-modal! :note "new")} [add {:fontSize "small"}]]]
      [dialog
-      {:open (or (:show-tasting-note-form? @app-state)
-                 (boolean (:editing-note-id @app-state)))
+      {:open (or @(r/cursor app-state [:show-tasting-note-form?])
+                 (boolean @(r/cursor app-state [:editing-note-id])))
        :onClose on-close
        :maxWidth "md"
        :fullWidth true}
@@ -386,13 +386,14 @@
 
 (defn wine-details-section
   [app-state]
-  (when-let [selected-wine-id (:selected-wine-id @app-state)]
+  (when-let [selected-wine-id @(r/cursor app-state [:selected-wine-id])]
     ;; If wines collection is empty, fetch all wines first
-    (when (and (empty? (:wines @app-state)) (not (:loading? @app-state)))
+    (when (and (empty? @(r/cursor app-state [:wines]))
+               (not @(r/cursor app-state [:loading?])))
       (api/fetch-wines app-state))
-    (if (:loading? @app-state)
+    (if @(r/cursor app-state [:loading?])
       [wine-loading-view]
       ;; Show wine details once loaded
       (when-let [selected-wine (first (filter #(= (:id %) selected-wine-id)
-                                              (:wines @app-state)))]
+                                              @(r/cursor app-state [:wines])))]
         [wine-details-content app-state selected-wine-id selected-wine]))))

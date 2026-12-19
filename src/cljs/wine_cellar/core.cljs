@@ -144,11 +144,9 @@
    drops its snapshot, which is what stops a save from asking you to discard the
    work it just wrote."
   [state]
-  (when-let [{:keys [note notes]} (:tasting-note-baseline state)]
-    (let [typed (dom/notes-field-text)]
-      (or (not= (dissoc (or (:new-tasting-note state) {}) :wine-id)
-                (dissoc note :wine-id))
-          (and (some? typed) (not= typed notes))))))
+  (when-let [baseline (:tasting-note-baseline state)]
+    (not= (dissoc (or (:new-tasting-note state) {}) :wine-id)
+          (dissoc baseline :wine-id))))
 
 (defn on-navigate
   [match _history]

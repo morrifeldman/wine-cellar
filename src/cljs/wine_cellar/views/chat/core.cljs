@@ -200,8 +200,7 @@
         message-fork-handler
         (fn [id] (chat-actions/fork-conversation! app-state id is-sending?))]
     (fn [app-state]
-      (let [state @app-state
-            chat-state (:chat state)
+      (let [chat-state @(r/cursor app-state [:chat])
             search-text (:sidebar-search-text chat-state "")
             is-open (:open? chat-state false)
             sidebar-open? (:sidebar-open? chat-state)
@@ -213,29 +212,28 @@
             pinning-id (:pinning-conversation-id chat-state)
             renaming-id (:renaming-conversation-id chat-state)
             conversation-messages (vec (or (:messages chat-state) []))
-            wines (or (:wines state) [])
-            show-out-of-stock? (:show-out-of-stock? state)
-            base-wines (if show-out-of-stock?
-                         wines
-                         (filter #(pos? (or (:quantity %) 0)) wines))
-            total-count (count base-wines)
-            wines-mode? (not (chat-context/summary? state))
-            visible-count
-            (if wines-mode? (count (filtered-sorted-wines app-state)) 0)
-            bar-view? (= :bar (:view state))
+            wines-mode? (not (chat-context/summary? {:chat chat-state}))
+            bar-view? (= :bar @(r/cursor app-state [:view]))
+            ;; The wine counts and the filter bar read the wine list, so
+            ;; build them only while the chat is open: closed, the dialog
+            ;; then re-renders only when the chat's own state changes.
+            filter-panel
+            (when (and is-open (not bar-view?) wines-mode?)
+              (let [wines (or @(r/cursor app-state [:wines]) [])
+                    base-wines (if @(r/cursor app-state [:show-out-of-stock?])
+                                 wines
+                                 (filter #(pos? (or (:quantity %) 0)) wines))]
+                (wine-filters/filter-bar
+                 app-state
+                 {:visible (count (filtered-sorted-wines app-state))
+                  :total (count base-wines)}
+                 {:paper-sx {:backgroundColor "background.default"}})))
             context-indicator (if bar-view?
                                 [typography
                                  {:variant "caption"
                                   :sx {:color "text.secondary"
                                        :fontSize "0.7rem"}} "Bar inventory"]
                                 [chat-context/context-bar app-state])
-            filter-count-info {:visible visible-count :total total-count}
-            filter-panel (when (and (not bar-view?) wines-mode?)
-                           (wine-filters/filter-bar app-state
-                                                    filter-count-info
-                                                    {:paper-sx
-                                                     {:backgroundColor
-                                                      "background.default"}}))
             toggle-sidebar!
             (fn []
               (let [opening? (not sidebar-open?)]
@@ -251,7 +249,8 @@
             select-conversation!
             (fn [{:keys [id] :as conversation}]
               (let [already-active? (= id active-id)
-                    current-search (:sidebar-search-text (:chat @app-state))]
+                    current-search (:sidebar-search-text @(r/cursor app-state
+                                                                    [:chat]))]
                 (swap! app-state assoc-in [:chat :saved-scroll-pos] nil)
                 (when (seq current-search)
                   (swap! app-state update
@@ -326,7 +325,7 @@
           (api/fetch-conversation-messages! app-state active-id))
         (when (and is-open (not @dialog-opened) @dialog-content-ref)
           (reset! dialog-opened true)
-          (let [saved-pos (get-in @app-state [:chat :saved-scroll-pos])]
+          (let [saved-pos @(r/cursor app-state [:chat :saved-scroll-pos])]
             (js/setTimeout #(do (when @dialog-content-ref
                                   (.scrollTo @dialog-content-ref
                                              #js {:top (.-scrollHeight

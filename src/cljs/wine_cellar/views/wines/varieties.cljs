@@ -22,14 +22,14 @@
 
 (defn get-variety-data
   [app-state]
-  (let [editing-id (:editing-wine-variety-id @app-state)]
+  (let [editing-id @(r/cursor app-state [:editing-wine-variety-id])]
     {:editing-id editing-id
      :variety (if editing-id
-                (:editing-wine-variety @app-state)
-                (:new-wine-variety @app-state))
-     :grape-varieties (:grape-varieties @app-state)
-     :current-varieties (:wine-varieties @app-state)
-     :submitting? (:submitting-wine-variety? @app-state)}))
+                @(r/cursor app-state [:editing-wine-variety])
+                @(r/cursor app-state [:new-wine-variety]))
+     :grape-varieties @(r/cursor app-state [:grape-varieties])
+     :current-varieties @(r/cursor app-state [:wine-varieties])
+     :submitting? @(r/cursor app-state [:submitting-wine-variety?])}))
 
 (defn get-available-varieties
   [{:keys [editing-id grape-varieties current-varieties]}]
@@ -90,9 +90,9 @@
            {:label "Grape Variety"
             :required true
             :free-solo true
-            :value (or (get-in @app-state [:new-wine-variety :variety_name])
+            :value (or @(r/cursor app-state [:new-wine-variety :variety_name])
                        selected-option)
-            :input-value (get-in @app-state [:new-wine-variety :variety_name])
+            :input-value @(r/cursor app-state [:new-wine-variety :variety_name])
             :options (clj->js (mapv grape-variety->option available-varieties))
             :on-input-change (fn [value reason]
                                (case reason
@@ -200,7 +200,7 @@
   [app-state wine-id]
   (r/with-let
    [open-variety (r/atom nil)]
-   (let [varieties (:wine-varieties @app-state)
+   (let [varieties @(r/cursor app-state [:wine-varieties])
          variety-total
          (when-let [percentages (seq (remove nil? (map :percentage varieties)))]
            (reduce + percentages))]
@@ -229,14 +229,14 @@
              (if (:percentage variety) (str (:percentage variety) "%") "–")]])])
       (when (and variety-total (not= variety-total 100))
         [typography {:variant "body1"} (str "Total: " variety-total "%")])
-      (when-not (:show-wine-variety-form? @app-state)
+      (when-not @(r/cursor app-state [:show-wine-variety-form?])
         [tooltip {:title "Add grape variety" :placement "right" :arrow true}
          [button
           {:size "small"
            :sx {:mt 1 :color "text.secondary" :minWidth 0 :p 0.5}
            :on-click #(swap! app-state assoc :show-wine-variety-form? true)}
           [add {:fontSize "small"}]]])
-      (when (:show-wine-variety-form? @app-state)
+      (when @(r/cursor app-state [:show-wine-variety-form?])
         [wine-variety-form app-state wine-id])
       (when @open-variety
         [variety-edit-modal app-state wine-id @open-variety open-variety])])))
@@ -258,7 +258,7 @@
   and are created with the wine."
   [app-state]
   (let [path [:new-wine :varieties]
-        varieties (get-in @app-state path)
+        varieties @(r/cursor app-state path)
         ;; checks the list current at the time of adding, not this
         ;; render's: Enter adds the grape and the field's blur then offers
         ;; it again
@@ -272,7 +272,7 @@
                          (not-any? #(same-variety? trimmed (:variety_name %))
                                    vs)
                          (conj {:variety_name trimmed})))))))
-        options (->> (:grape-varieties @app-state)
+        options (->> @(r/cursor app-state [:grape-varieties])
                      (map :name)
                      (remove (fn [n]
                                (some #(same-variety? n (:variety_name %))

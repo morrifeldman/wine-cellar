@@ -37,6 +37,7 @@ Finishing a task includes shipping it — commit and push without being asked. D
 ## UI/UX
 - **Cards**: Minimalist, label-free, dot-separated metadata
 - **Theme**: Dark burgundy
+- **Reading app-state in views**: during render, read the slice you need — `@(r/cursor app-state [:k])`, or `@(r/track f app-state)` for a derived value — never `@app-state`, which re-renders the component on every change anywhere in the app. Event handlers may deref `app-state` freely. Pass children values rather than having each re-read state
 - **Text fields**: require `wine-cellar.views.components.text-field`, never `reagent-mui.material.text-field` directly — Reagent's controlled-input write-back fights Android keyboard composition (lag, doubled letters). It keeps the `:value`/`:on-change` API
 
 ## Credentials

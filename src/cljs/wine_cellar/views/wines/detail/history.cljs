@@ -303,7 +303,7 @@
                              js/parseFloat)
                      0)
           remaining (max 0 (js/Math.round (- bottle-oz poured)))
-          history (get-in @app-state [:inventory-history (:id wine)])
+          history @(r/cursor app-state [:inventory-history (:id wine)])
           ;; coravin_pour rows since the most recent drunk row (or all if
           ;; none)
           last-drunk-id (->> history
@@ -343,7 +343,7 @@
 
 (defn inventory-history-section
   [app-state wine]
-  (let [raw-history (get-in @app-state [:inventory-history (:id wine)])
+  (let [raw-history @(r/cursor app-state [:inventory-history (:id wine)])
         history (enrich-history-with-display-balance raw-history)]
     [detail-section {:icon history-icon :label "Inventory History"}
      (if (empty? history)

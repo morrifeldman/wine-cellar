@@ -1,5 +1,6 @@
 (ns wine-cellar.views.tasting-notes.list
-  (:require [wine-cellar.views.components.placeholders :refer [empty-state]]
+  (:require [reagent.core :as r]
+            [wine-cellar.views.components.placeholders :refer [empty-state]]
             [clojure.string :as str]
             [reagent-mui.material.box :refer [box]]
             [reagent-mui.material.chip :refer [chip]]
@@ -59,7 +60,7 @@
 
 (defn tasting-notes-list
   [app-state wine-id]
-  (let [notes (:tasting-notes @app-state)
+  (let [notes @(r/cursor app-state [:tasting-notes])
         personal-notes (filter #(not (:is_external %)) notes)
         external-notes (filter :is_external notes)]
     [box {:sx {:mb 3}}

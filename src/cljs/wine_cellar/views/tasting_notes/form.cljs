@@ -3,7 +3,6 @@
             [reagent-mui.material.grid :refer [grid]]
             [wine-cellar.views.components.text-field :as mui-text-field]
             [wine-cellar.api :as api]
-            [wine-cellar.dom :as dom]
             [wine-cellar.utils.formatting :refer [format-date-iso today-iso]]
             [wine-cellar.common :as common]
             [wine-cellar.views.components.form :refer
@@ -20,12 +19,9 @@
 
 (defn- remember-baseline!
   "Snapshot the form as it opens, so leaving a note you never touched doesn't
-   ask you to discard anything. The notes textarea is uncontrolled, so its text
-   is snapshotted on its own rather than read out of app-state."
-  [app-state notes]
-  (swap! app-state assoc
-    :tasting-note-baseline
-    {:note (:new-tasting-note @app-state) :notes (or notes "")}))
+   ask you to discard anything."
+  [app-state]
+  (swap! app-state #(assoc % :tasting-note-baseline (:new-tasting-note %))))
 
 (defn- initialize-editing-note!
   [app-state editing-note wine-id editing-note-id]
@@ -34,8 +30,8 @@
     (-> editing-note
         (assoc :note-id editing-note-id)
         (assoc :wine-id wine-id)
-        (dissoc :notes)))
-  (remember-baseline! app-state (:notes editing-note)))
+        (update :notes #(or % ""))))
+  (remember-baseline! app-state))
 
 (defn- initialize-new-note!
   [app-state wine-id]
@@ -44,20 +40,26 @@
     #(-> %
          (assoc :wine-id wine-id)
          (update :tasting_date (fn [d] (or d (today-iso))))
-         (dissoc :notes)))
-  (remember-baseline! app-state ""))
+         (update :notes (fn [n] (or n "")))))
+  (remember-baseline! app-state))
+
+(defn- note-without-text
+  "The note being edited, minus its free text. The form renders from this so
+   that typing in the notes box re-renders only that box."
+  [app-state]
+  (dissoc @(r/cursor app-state [:new-tasting-note]) :notes))
 
 (defn- get-form-state
   [app-state]
-  (let [editing-note-id (:editing-note-id @app-state)
+  (let [editing-note-id @(r/cursor app-state [:editing-note-id])
         editing? (boolean editing-note-id)
         editing-note (when editing?
                        (first (filter #(= (:id %) editing-note-id)
-                                      (:tasting-notes @app-state))))]
+                                      @(r/cursor app-state [:tasting-notes]))))]
     {:editing-note-id editing-note-id
      :editing? editing?
      :editing-note editing-note
-     :submitting? (:submitting-note? @app-state)}))
+     :submitting? @(r/cursor app-state [:submitting-note?])}))
 
 (defn- handle-form-initialization!
   [app-state wine-id last-wine-id last-note-id
@@ -69,9 +71,30 @@
     (reset! last-wine-id wine-id)
     (initialize-new-note! app-state wine-id)))
 
+(defn- notes-field
+  "The free-text notes. Reads only its own slice of app-state, so a keystroke
+   re-renders this box and nothing else."
+  [app-state wset-mode?]
+  [mui-text-field/text-field
+   {:multiline true
+    :rows 12
+    :fullWidth true
+    :variant "outlined"
+    :size "small"
+    :margin "dense"
+    :required (not wset-mode?)
+    :value (or @(r/cursor app-state [:new-tasting-note :notes]) "")
+    :on-change
+    #(swap! app-state assoc-in [:new-tasting-note :notes] (.. % -target -value))
+    :sx {"& .MuiOutlinedInput-root"
+         {:backgroundColor "container.main" :border "none" :borderRadius 2}}
+    :placeholder (if wset-mode?
+                   "Enter your tasting notes here... (Optional)"
+                   "Enter your tasting notes here...")}])
+
 (defn- collect-note-data
-  "Build note-data map from form state and DOM refs."
-  [updated-note notes-ref other-obs-ref nose-obs-ref palate-obs-ref final-ref]
+  "Build note-data map from form state and the WSET sections' DOM refs."
+  [updated-note other-obs-ref nose-obs-ref palate-obs-ref final-ref]
   (let [wset? (get-in updated-note [:wset_data :note_type])
         read-ref #(when (and wset? @%) (.-value @%))
         other-text (read-ref other-obs-ref)
@@ -88,7 +111,6 @@
           final-text (assoc-in [:wset_data :conclusions :final_comments]
                       final-text))]
     (-> updated
-        (assoc :notes (when @notes-ref (.-value @notes-ref)))
         (update :rating (fn [r] (if (string? r) (js/parseInt r) r)))
         (dissoc :wine-id :note-id))))
 
@@ -131,9 +153,9 @@
 (defn tasting-note-form
   [app-state wine-id & [on-close]]
   (r/with-let
-   [last-wine-id (r/atom nil) last-note-id (r/atom nil) notes-ref (r/atom nil)
-    other-obs-ref (r/atom nil) nose-obs-ref (r/atom nil) palate-obs-ref
-    (r/atom nil) final-ref (r/atom nil) wset-expanded? (r/atom false)]
+   [last-wine-id (r/atom nil) last-note-id (r/atom nil) other-obs-ref
+    (r/atom nil) nose-obs-ref (r/atom nil) palate-obs-ref (r/atom nil) final-ref
+    (r/atom nil) wset-expanded? (r/atom false)]
    (let [form-state (get-form-state app-state)]
      (handle-form-initialization! app-state
                                   wine-id
@@ -142,9 +164,9 @@
                                   form-state)
      (let [{:keys [editing? editing-note-id editing-note submitting?]}
            form-state
-           updated-note (:new-tasting-note @app-state)
+           updated-note @(r/track note-without-text app-state)
            current-wine (first (filter #(= (:id %) wine-id)
-                                       (:wines @app-state)))
+                                       @(r/cursor app-state [:wines])))
            style-info (common/style->info (get current-wine :style "Red"))
            wset-style (:wset-style style-info)
            is-external (boolean (:is_external updated-note))
@@ -158,7 +180,6 @@
          ;; (e.g. Source) swaps app-state after this render's updated-note
          ;; was captured, and the submit click can beat the re-render
          #(let [note-data (collect-note-data (:new-tasting-note @app-state)
-                                             notes-ref
                                              other-obs-ref
                                              nose-obs-ref
                                              palate-obs-ref
@@ -170,9 +191,8 @@
                                            editing-note-id
                                            note-data)
                   (when on-close (on-close)))
-              (do
-                (api/create-tasting-note app-state wine-id note-data notes-ref)
-                (when on-close (on-close)))))}
+              (do (api/create-tasting-note app-state wine-id note-data)
+                  (when on-close (on-close)))))}
         [form-row
          [checkbox-field
           {:label "External Tasting Note"
@@ -185,7 +205,7 @@
             {:label "Source"
              :required true
              :value (:source updated-note)
-             :options (or (:tasting-note-sources @app-state) [])
+             :options (or @(r/cursor app-state [:tasting-note-sources]) [])
              :free-solo true
              :helper-text "Choose from existing sources or type a new one"
              ;; no :on-input-change — free-solo text commits on
@@ -232,25 +252,7 @@
            :on-change
            #(swap! app-state assoc-in [:new-tasting-note :tasting_date] %)}]]
         (when show-notes?
-          [grid {:item true :xs 12}
-           [mui-text-field/text-field
-            {:multiline true
-             :rows 12
-             :fullWidth true
-             :variant "outlined"
-             :size "small"
-             :margin "dense"
-             :required (not wset-mode?)
-             :defaultValue (if editing? (:notes editing-note) "")
-             :key (str "notes-" (or editing-note-id "new"))
-             :id dom/notes-field-id
-             :inputRef #(reset! notes-ref %)
-             :sx {"& .MuiOutlinedInput-root" {:backgroundColor "container.main"
-                                              :border "none"
-                                              :borderRadius 2}}
-             :placeholder (if wset-mode?
-                            "Enter your tasting notes here... (Optional)"
-                            "Enter your tasting notes here...")}]])
+          [grid {:item true :xs 12} [notes-field app-state wset-mode?]])
         [form-row
          [number-field
           {:label "Rating (1-100)"

@@ -161,7 +161,8 @@
        :margin "dense"
        :inputRef #(when %
                     (reset! message-ref %)
-                    (when-let [draft (get-in @app-state [:chat :draft-message])]
+                    (when-let [draft @(r/cursor app-state
+                                                [:chat :draft-message])]
                       (set! (.-value %) draft)))
        :sx {"& .MuiOutlinedInput-root" {:backgroundColor "background.default"
                                         :border "none"

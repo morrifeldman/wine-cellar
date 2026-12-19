@@ -250,13 +250,13 @@
         loading? (r/cursor app-state [:loading-report?])
         prev-show (r/atom false)]
     (fn []
-      (let [show? (:show-report? @app-state)]
+      (let [show? @(r/cursor app-state [:show-report?])]
         (when (and show? (not @prev-show))
           (reset! prev-show true)
           (api/fetch-report-list app-state))
         (when-not show? (reset! prev-show false))
         (when show?
-          (let [report-list (get-in @app-state [:report-nav :list])
+          (let [report-list @(r/cursor app-state [:report-nav :list])
                 current-id (:id @report)
                 current-idx (when (seq report-list)
                               (first (keep-indexed

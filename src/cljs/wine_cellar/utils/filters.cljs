@@ -1,5 +1,6 @@
 (ns wine-cellar.utils.filters
   (:require [clojure.string :as str]
+            [reagent.core :as r]
             [wine-cellar.common :as common]
             [wine-cellar.utils.vintage :refer [matches-tasting-window?]]))
 
@@ -187,13 +188,16 @@
 
 (defonce ^:private last-filtered (atom nil))
 
+(def ^:private input-keys [:wines :filters :sort :show-out-of-stock?])
+
 (defn filtered-sorted-wines
   "The wines the list shows, filtered and sorted. Several components ask for
    it on each render, so the last result is kept until one of its inputs
-   changes."
+   changes. The inputs are read through cursors, so a component that calls
+   this during render re-renders when they change, not on every change to
+   app-state."
   [app-state]
-  (let [input-keys [:wines :filters :sort :show-out-of-stock?]
-        inputs (select-keys @app-state input-keys)
+  (let [inputs (into {} (map (fn [k] [k @(r/cursor app-state [k])])) input-keys)
         [cached-inputs result] @last-filtered]
     (if (and cached-inputs
              (every? #(identical? (get inputs %) (get cached-inputs %))

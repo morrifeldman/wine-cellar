@@ -189,7 +189,7 @@
    [price-val (r/atom (when-let [p (:price wine)] (gstring/format "%.2f" p)))
     purveyor-val (r/atom (or (:purveyor wine) "")) date-val
     (r/atom (format-date-iso (:purchase_date wine)))]
-   (let [all-wines (:wines @app-state)
+   (let [all-wines @(r/cursor app-state [:wines])
          existing-purveyors (->> all-wines
                                  (map :purveyor)
                                  (filter #(and % (not (str/blank? %))))

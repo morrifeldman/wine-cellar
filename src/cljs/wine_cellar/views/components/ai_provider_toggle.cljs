@@ -28,7 +28,7 @@
   ([app-state
     {:keys [size variant sx label label-fn title mobile-min-width]
      :or {size "small" variant "outlined" title "Toggle AI provider"}}]
-   (let [provider (get-in @app-state [:ai :provider])
+   (let [provider @(r/cursor app-state [:ai :provider])
          provider-name (common/provider-label provider)
          display-label (cond (some? label) label
                              (fn? label-fn) (label-fn provider provider-name)
@@ -58,7 +58,7 @@
 (defn effort-toggle-button
   "Only Claude takes an effort setting, so the button hides for other providers."
   [app-state]
-  (let [{:keys [provider effort]} (:ai @app-state)]
+  (let [{:keys [provider effort]} @(r/cursor app-state [:ai])]
     (when (and (common/provider-supports? provider :effort) effort)
       [tooltip {:title "How hard Claude thinks before answering"}
        [button
