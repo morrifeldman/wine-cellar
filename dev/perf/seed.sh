@@ -9,10 +9,8 @@ cd "$(dirname "$0")/../.."
 LOAD='(load-file "scripts/wine_cellar/scripts/perf_seed.clj")'
 fn=seed!
 [ "${1:-}" = clean ] && fn=clean!
-out=$(bb scripts/repl_client.clj "(try $LOAD (wine-cellar.scripts.perf-seed/$fn) (catch Throwable e (str \"ERROR \" e)))")
-case "$out" in
-  ERROR*|"") echo "${out:-no answer from the backend REPL - is the dev stack up?}" >&2; exit 1 ;;
-esac
+# the client prints any error and fails, which stops the script
+out=$(bb scripts/repl_client.clj "(do $LOAD (wine-cellar.scripts.perf-seed/$fn))")
 if [ "$fn" = seed! ]; then
   echo "$out" > dev/perf/.wine-id
   echo "seeded; wine with tasting notes: $out (saved to dev/perf/.wine-id)"

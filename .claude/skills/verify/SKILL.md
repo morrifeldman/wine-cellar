@@ -24,7 +24,7 @@ await gotoApp(page, '/bar'); // app served from :8080; auth cookie injected via 
 - MUI icons here have NO `data-testid` — select by label (`page.getByLabel`), role, or structural CSS (e.g. `.MuiTabs-root + button` for the bar-page add button, `form .MuiIconButton-colorError` for row-delete buttons).
 - `pressSequentially` puts the caret where the click landed — press `Control+End` first when appending to a prefilled field.
 - Creating/deleting records hits the real local dev DB; name test records distinctively (`ZZ ...`) and DELETE them at the end.
-- Open modals by clicking, not by loading their URL (`?note=new`, `?chat=1`): closing one goes Back, and after a page load Back leaves the app.
+- A modal can be opened by loading its URL (`?note=new`, `?chat=1`): closing one then drops the param in place, while one opened in-app closes with Back. `e2e/navigation.spec.js` covers both.
 
 ## Gotchas
 - `makePageWithAuth` already wires console/pageerror logging — watch for `CONSOLE ERROR:` lines.

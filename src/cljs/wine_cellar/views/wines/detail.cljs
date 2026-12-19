@@ -50,7 +50,8 @@
 
 (defn image-zoom-modal
   [image-data image-title on-remove]
-  [modal {:open true :onClose #(nav/back!) :closeAfterTransition true}
+  [modal
+   {:open true :onClose #(nav/close-modal! :zoom) :closeAfterTransition true}
    [backdrop {:sx {:color "white"} :open true}
     [box
      {:sx {:position "absolute"
@@ -78,8 +79,9 @@
           {:size "small"
            :color "error"
            :variant "text"
-           :onClick (fn [] (on-remove) (nav/back!))} "Remove"])
-       [button {:onClick #(nav/back!) :sx {:minWidth "auto" :p 1}} [close]]]]
+           :onClick (fn [] (on-remove) (nav/close-modal! :zoom))} "Remove"])
+       [button {:onClick #(nav/close-modal! :zoom) :sx {:minWidth "auto" :p 1}}
+        [close]]]]
      ;; Image container
      [box
       {:sx {:flex 1
@@ -234,7 +236,7 @@
 
 (defn wine-tasting-notes-section
   [app-state wine]
-  (let [on-close #(nav/back!)]
+  (let [on-close #(nav/close-modal! :note)]
     [detail-section {:icon rate-review :label "Tasting Notes"}
      [tasting-notes-list app-state (:id wine)]
      [tooltip {:title "Add tasting note" :placement "right" :arrow true}

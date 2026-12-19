@@ -50,8 +50,7 @@ async function waitForPath(page, pathname, timeout = 5000) {
 }
 
 // Evaluate a Clojure expression in the backend REPL and return what it
-// prints. The client prints nothing when the expression throws, so wrap
-// anything that can fail in (try ... (catch Throwable e (str e))).
+// prints; throws, with the REPL's error, when the expression does.
 function repl(expr) {
   return execFileSync('bb', ['scripts/repl_client.clj', expr], { cwd: PROJECT_ROOT })
     .toString().trim();

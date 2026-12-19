@@ -173,8 +173,10 @@ async function expandSection(page, name) {
 }
 
 test('WSET boxes in a tasting note', async ({ page }) => {
-  // Opened by clicking, as people do: after a page load of ?note=new, saving
-  // closes the form with a browser Back, which leaves the app
+  // Reagent warns when a ratom is read while it expands a lazy seq
+  const lazyDerefs = [];
+  page.on('console', m => { if (m.text().includes('lazy seq')) lazyDerefs.push(m.text()); });
+  // Opened by clicking, as people do
   await open(page, `/wine/${wineId}`);
   await page.getByLabel('Add tasting note').click();
   const wset = page.getByLabel('WSET Structured Tasting');
@@ -195,6 +197,7 @@ test('WSET boxes in a tasting note', async ({ page }) => {
   await expandSection(page, 'NOSE');
   await observations.nth(1).fill(`${TAG} nose`);
   await expandSection(page, 'CONCLUSIONS');
+  expect(lazyDerefs).toEqual([]);
   await page.getByLabel('Final Comments').fill(`${TAG} final`);
   await page.getByRole('button', { name: 'Add Note' }).click();
 
@@ -233,8 +236,7 @@ test('chat message box', async ({ page }) => {
     status: 200, contentType: 'application/json', body: JSON.stringify('A stubbed reply.'),
   }));
   await open(page, '/');
-  // Opened in-app, as the button does: a page load of ?chat=1 would make
-  // Close go back to the previous page load, losing app-state
+  // Opened in-app, as the button does
   await page.evaluate(() => wine_cellar.nav.open_modal_BANG_(cljs.core.keyword('chat')));
   const box = page.getByRole('dialog').locator('textarea[placeholder]');
   await box.click();

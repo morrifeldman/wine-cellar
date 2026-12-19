@@ -18,6 +18,7 @@
 - **Backend**: `bb scripts/repl_client.clj "(expr)"`
 - **Frontend**: `REPL_PORT_FILE=.shadow-cljs/nrepl.port REPL_CLJS_BUILD=app bb scripts/repl_client.clj "(cljs-expr)"`
 - **Restart Backend**: `bb scripts/repl_client.clj "(do (require 'clojure.tools.namespace.repl) (clojure.tools.namespace.repl/refresh))"`
+- The client prints output and values; an error goes to stderr with exit status 1
 - **Frontend Build**: Do NOT run compilation commands. Check `.shadow-cljs/build.log` for status.
 
 ## Conventions

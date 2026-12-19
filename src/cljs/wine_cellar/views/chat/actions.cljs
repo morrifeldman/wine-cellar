@@ -269,10 +269,10 @@
 
 (defn close-chat!
   [app-state]
-  ;; Unwinding the entry the FAB pushed is what closes the chat. Without
-  ;; the param there is no such entry, and going back would leave the page.
+  ;; The URL names the chat while it's open, so dropping the param is what
+  ;; closes it. Without the param there is nothing to drop.
   (if (nav/modal-in-url? :chat)
-    (nav/back!)
+    (nav/close-modal! :chat)
     (swap! app-state assoc-in [:chat :open?] false)))
 
 (defn delete-conversation-with-confirm!

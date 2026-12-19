@@ -298,7 +298,10 @@
     tertiary-expanded? (r/atom false) keyboard? (r/atom false)]
    (let [expanded-atoms {"Primary" primary-expanded?
                          "Secondary" secondary-expanded?
-                         "Tertiary" tertiary-expanded?}]
+                         "Tertiary" tertiary-expanded?}
+         ;; Read here, not in the inner `for`: that seq is only realized
+         ;; when Reagent expands it, outside this render's deref tracking
+         suppress-keyboard? (not @keyboard?)]
      [grid {:item true :xs 12}
       [box
        {:sx
@@ -340,5 +343,5 @@
                  {:label label
                   :options (get-in wset-lexicon path)
                   :all-values (get-in value path)
-                  :suppress-keyboard? (not @keyboard?)
+                  :suppress-keyboard? suppress-keyboard?
                   :on-change #(on-change (assoc-in value path %))}])]]])))])))

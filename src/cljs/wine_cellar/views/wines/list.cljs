@@ -355,7 +355,10 @@
           stats-data (summary/collection-stats wines
                                                {:visible-wines visible-wines})
           metric (or @(r/cursor app-state [:stats-metric]) :wines)]
-      [modal {:open open? :onClose #(nav/back!) :closeAfterTransition true}
+      [modal
+       {:open open?
+        :onClose #(nav/close-modal! :stats)
+        :closeAfterTransition true}
        [backdrop {:sx {:color "white"} :open open?}
         [box
          {:sx {:position "absolute"
@@ -379,7 +382,7 @@
           [box {:sx {:display "flex" :alignItems "center" :gap 1.5}}
            [stats-metric-toggle app-state]
            [icon-button
-            {:onClick #(nav/back!)
+            {:onClick #(nav/close-modal! :stats)
              :sx {:minWidth "auto" :p 1 :color "text.secondary"}} [close]]]]
          [stats-content app-state stats-data metric {:compact? false}]]]])))
 
