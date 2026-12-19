@@ -311,7 +311,7 @@
       {:mode :card :minus-icon [wine-bar {:fontSize "small"}] :wine wine}]]))
 
 (defn wine-controls
-  [app-state wine status drink-from-year drink-until-year]
+  [app-state wine status drink-from-year drink-until-year show-verification?]
   [box {:sx {:mt 0.5}}
    ;; Top row: drinking window + quantity
    [box
@@ -325,7 +325,7 @@
     ;; Right side: quantity
     [wine-quantity-display app-state wine]]
    ;; Bottom row: verification checkbox (when enabled)
-   (when (:show-verification-checkboxes? @app-state)
+   (when show-verification?
      [box {:sx {:mt 0.5}} [wine-verification-checkbox app-state wine]])])
 
 (defn- wine-style-border-color
@@ -348,40 +348,35 @@
     "Orange" "linear-gradient(to right, rgba(175,105,40,0.05), transparent)"
     nil))
 
-(defn- selected-wine?
-  [app-state wine-id]
-  (contains? (get @app-state :selected-wine-ids #{}) wine-id))
-
 (defn- wine-selection-checkbox
-  [app-state wine]
+  [app-state wine checked?]
   (when-let [wine-id (:id wine)]
-    (let [checked? (selected-wine? app-state wine-id)]
-      [box
-       {:sx {:position "absolute"
-             :top 8
-             :right 8
-             :zIndex 2
-             :backgroundColor "rgba(0,0,0,0.24)"
-             :borderRadius 2}
-        :on-click #(.stopPropagation %)}
-       [checkbox
-        {:checked checked?
-         :color "primary"
-         :size "small"
-         :inputProps {:aria-label "Select wine"}
-         :on-change (fn [event]
-                      (let [checked (.. event -target -checked)]
-                        (app-state/toggle-wine-selection! app-state
-                                                          wine-id
-                                                          checked)))}]])))
+    [box
+     {:sx {:position "absolute"
+           :top 8
+           :right 8
+           :zIndex 2
+           :backgroundColor "rgba(0,0,0,0.24)"
+           :borderRadius 2}
+      :on-click #(.stopPropagation %)}
+     [checkbox
+      {:checked checked?
+       :color "primary"
+       :size "small"
+       :inputProps {:aria-label "Select wine"}
+       :on-change
+       (fn [event]
+         (let [checked (.. event -target -checked)]
+           (app-state/toggle-wine-selection! app-state wine-id checked)))}]]))
 
 (defn wine-card
-  [app-state wine]
+  "Takes selection and checkbox visibility as arguments rather than reading
+   them from app-state, so a card re-renders only when its own inputs change
+   — not on every keystroke elsewhere in the app."
+  [app-state wine {:keys [selected? show-verification?]}]
   (let [status (tasting-window-status wine)
         drink-from-year (:drink_from_year wine)
-        drink-until-year (:drink_until_year wine)
-        selected? (when-let [wine-id (:id wine)]
-                    (selected-wine? app-state wine-id))]
+        drink-until-year (:drink_until_year wine)]
     [paper
      {:elevation (if selected? 6 2)
       :sx (cond-> {:mb 2
@@ -398,14 +393,16 @@
                    ":hover" {:transform "translateY(-2px)" :boxShadow 4}}
             selected? (assoc :border "1px solid rgba(144,202,249,0.65)"))
       :onClick #(nav/go-wine-detail! (:id wine))}
-     [wine-selection-checkbox app-state wine] [wine-thumbnail wine]
+     [wine-selection-checkbox app-state wine (boolean selected?)]
+     [wine-thumbnail wine]
      [box
       {:sx {:flex 1 :minWidth 0 :p 1.5 :display "flex" :flexDirection "column"}}
       [wine-basic-info wine] [wine-details-grid wine]
       [box {:sx {:mt "auto"}} [wine-bottom-info wine]]
       [box
        {:onClick (fn [e] (.stopPropagation e)) ;; Prevent card click when
-                                               ;; interacting with controls
+                                               ;; interacting with
+                                               ;; controls
         :sx {:width "100%"}}
-       [wine-controls app-state wine status drink-from-year
-        drink-until-year]]]]))
+       [wine-controls app-state wine status drink-from-year drink-until-year
+        show-verification?]]]]))

@@ -25,11 +25,16 @@
 
 (defn wine-card-grid
   [app-state wines]
-  [grid {:container true :spacing 2}
-   (for [wine wines]
-     ^{:key (:id wine)}
-     [grid {:item true :xs 12 :sm 6 :lg 4 :sx {:mb 2}}
-      [wine-card app-state wine]])])
+  (let [{:keys [selected-wine-ids show-verification-checkboxes?]} @app-state
+        selected-ids (or selected-wine-ids #{})
+        show-verification? (boolean show-verification-checkboxes?)]
+    [grid {:container true :spacing 2}
+     (for [wine wines]
+       ^{:key (:id wine)}
+       [grid {:item true :xs 12 :sm 6 :lg 4 :sx {:mb 2}}
+        [wine-card app-state wine
+         {:selected? (contains? selected-ids (:id wine))
+          :show-verification? show-verification?}]])]))
 
 (defn- format-number
   [value]
@@ -337,40 +342,43 @@
       [cumulative-leaving-card app-state cumulative-leaving metric]]]))
 
 (defn collection-stats-modal
+  "Rendered only while open: the stats walk every wine, and the list re-renders
+   this on each change to app-state."
   [app-state]
-  (let [open? (boolean (get @app-state :show-collection-stats?))
-        wines (:wines @app-state)
-        visible-wines (filtered-sorted-wines app-state)
-        stats-data (summary/collection-stats wines
-                                             {:visible-wines visible-wines})
-        metric (or (:stats-metric @app-state) :wines)]
-    [modal {:open open? :onClose #(nav/back!) :closeAfterTransition true}
-     [backdrop {:sx {:color "white"} :open open?}
-      [box
-       {:sx {:position "absolute"
-             :top "50%"
-             :left "50%"
-             :transform "translate(-50%, -50%)"
-             :width "82vw"
-             :maxWidth "900px"
-             :bgcolor "container.main"
-             :borderRadius 2
-             :boxShadow 24
-             :p 4
-             :outline "none"
-             :maxHeight "80vh"
-             :overflow "auto"}}
-       [box
-        {:sx {:display "flex"
-              :justifyContent "space-between"
-              :alignItems "center"
-              :mb 3}} [typography {:variant "h5"} "Collection Overview"]
-        [box {:sx {:display "flex" :alignItems "center" :gap 1.5}}
-         [stats-metric-toggle app-state]
-         [icon-button
-          {:onClick #(nav/back!)
-           :sx {:minWidth "auto" :p 1 :color "text.secondary"}} [close]]]]
-       [stats-content app-state stats-data metric {:compact? false}]]]]))
+  (when (get @app-state :show-collection-stats?)
+    (let [open? true
+          wines (:wines @app-state)
+          visible-wines (filtered-sorted-wines app-state)
+          stats-data (summary/collection-stats wines
+                                               {:visible-wines visible-wines})
+          metric (or (:stats-metric @app-state) :wines)]
+      [modal {:open open? :onClose #(nav/back!) :closeAfterTransition true}
+       [backdrop {:sx {:color "white"} :open open?}
+        [box
+         {:sx {:position "absolute"
+               :top "50%"
+               :left "50%"
+               :transform "translate(-50%, -50%)"
+               :width "82vw"
+               :maxWidth "900px"
+               :bgcolor "container.main"
+               :borderRadius 2
+               :boxShadow 24
+               :p 4
+               :outline "none"
+               :maxHeight "80vh"
+               :overflow "auto"}}
+         [box
+          {:sx {:display "flex"
+                :justifyContent "space-between"
+                :alignItems "center"
+                :mb 3}} [typography {:variant "h5"} "Collection Overview"]
+          [box {:sx {:display "flex" :alignItems "center" :gap 1.5}}
+           [stats-metric-toggle app-state]
+           [icon-button
+            {:onClick #(nav/back!)
+             :sx {:minWidth "auto" :p 1 :color "text.secondary"}} [close]]]]
+         [stats-content app-state stats-data metric {:compact? false}]]]])))
 
 (defn wine-list
   [app-state]

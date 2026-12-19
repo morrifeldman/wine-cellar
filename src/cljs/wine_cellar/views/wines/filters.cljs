@@ -66,22 +66,45 @@
      :direction
      (if (#{:created_at :updated_at :last_activity_at} field) :desc :asc)}))
 
+(def ^:private search-commit-delay-ms 250)
+
 (defn search-field
+  "Uncontrolled: the browser owns the typed text, and it reaches app-state once
+   typing pauses. Each change to the search re-filters and re-renders the whole
+   list, which on a phone takes longer than the gap between keystrokes, so
+   committing every key made typing lag. A search set from elsewhere (Clear
+   Filters, the chat) is written back into the input."
   [app-state]
-  (let [filters (:filters @app-state)]
-    [text-field
-     {:fullWidth true
-      :variant "outlined"
-      :size "small"
-      :placeholder "Search…"
-      :inputProps {:autoCapitalize "none" :autoCorrect "off" :spellCheck false}
-      :value (:search filters)
-      :sx {"& .MuiOutlinedInput-root"
-           {"& fieldset" {:borderColor "divider" :opacity 0.8}
-            "&:hover fieldset" {:borderColor "text.secondary" :opacity 1}
-            "&.Mui-focused fieldset" {:borderColor "primary.main" :opacity 1}}}
-      :onChange
-      #(swap! app-state assoc-in [:filters :search] (.. % -target -value))}]))
+  (r/with-let
+   [input (atom nil) typed (atom nil) pending (atom nil) commit!
+    (fn []
+      (some-> @pending
+              js/clearTimeout)
+      (reset! pending nil)
+      (swap! app-state assoc-in [:filters :search] @typed))]
+   (let [search (or @(r/cursor app-state [:filters :search]) "")]
+     (when-let [el @input]
+       (when (and (nil? @pending) (not= search (.-value el)))
+         (set! (.-value el) search)))
+     [text-field
+      {:fullWidth true
+       :variant "outlined"
+       :size "small"
+       :placeholder "Search…"
+       :inputProps {:autoCapitalize "none" :autoCorrect "off" :spellCheck false}
+       :defaultValue search
+       :inputRef #(reset! input %)
+       :sx {"& .MuiOutlinedInput-root"
+            {"& fieldset" {:borderColor "divider" :opacity 0.8}
+             "&:hover fieldset" {:borderColor "text.secondary" :opacity 1}
+             "&.Mui-focused fieldset" {:borderColor "primary.main" :opacity 1}}}
+       :onChange (fn [e]
+                   (reset! typed (.. e -target -value))
+                   (some-> @pending
+                           js/clearTimeout)
+                   (reset! pending (js/setTimeout commit!
+                                                  search-commit-delay-ms)))}])
+   (finally (when @pending (commit!)))))
 
 (defn country-filter
   [app-state classifications]
