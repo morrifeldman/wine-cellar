@@ -5,21 +5,36 @@ const { getAuthToken, repl, sql } = require('../dev/test_helpers.js');
 // go Back when the app put the entry there, and otherwise stay in the app:
 // a page opened from a link, a new tab or a reload has someone else's page
 // (or nothing) behind it. Each test starts in a fresh tab, so its first
-// page.goto is such a page load.
+// page.goto is such a page load. A recipe's ingredient links lead to other
+// bar tabs, and Back from there returns to the recipe.
 
 const TAG = 'ZZ E2E Nav';
-let wineId;
+let wineId, recipeId;
 
 const cleanUp = () => {
   sql(`delete from tasting_notes where wine_id in (select id from wines where name like '${TAG}%')`);
   sql(`delete from wines where name like '${TAG}%'`);
+  sql(`delete from cocktail_recipes where name like '${TAG}%'`);
+  sql(`delete from spirits where name like '${TAG}%'`);
+  sql(`delete from bar_inventory_items where name ilike '${TAG}%'`);
 };
 
 test.beforeAll(() => {
   cleanUp();
-  wineId = Number(repl(`(:id (wine-cellar.db.api/create-wine
+  const id = expr => Number(repl(`(:id ${expr})`));
+  wineId = id(`(wine-cellar.db.api/create-wine
     {:name "${TAG}" :producer "Domaine E2E" :country "France"
-     :region "Burgundy" :style "Red" :quantity 1}))`));
+     :region "Burgundy" :style "Red" :quantity 1})`);
+  const spiritId = id(`(wine-cellar.db.api/create-spirit!
+    {:name "${TAG} Rye" :category "whiskey" :quantity 1})`);
+  const itemId = id(`(wine-cellar.db.api/create-bar-inventory-item!
+    {:name "${TAG.toLowerCase()} syrup" :category "syrup" :have_it true})`);
+  recipeId = id(`(wine-cellar.db.api/create-cocktail-recipe!
+    {:name "${TAG} Sour"
+     :ingredients [{:name "rye" :amount "2" :unit "oz"
+                    :spirit {:category "whiskey" :spirit_id ${spiritId}}}
+                   {:name "${TAG.toLowerCase()} syrup" :amount "1" :unit "oz"
+                    :inventory_item_ids [${itemId}]}]})`);
 });
 
 test.afterAll(cleanUp);
@@ -124,3 +139,42 @@ test('browser Back from a typed note asks first', async ({ page }) => {
   await expect(notesBox(page)).toBeHidden();
   expect(path(page)).toBe(`/wine/${wineId}`);
 });
+
+// Each ingredient link, and the URL it opens
+const ingredientLinks = {
+  'a bottle chip': [page => page.getByRole('button', { name: `${TAG} Rye` }), /^\/bar\/spirits\/\d+$/],
+  'a category chip': [page => page.getByRole('button', { name: 'Whiskey', exact: true }),
+    /^\/bar\/spirits\?category=whiskey$/],
+  'a mixer line': [page => page.getByText(`1 oz ${TAG.toLowerCase()} syrup`), /^\/bar\/inventory\?highlight=\d+$/],
+};
+
+const recipeOpen = page => expect(page.getByText(`2 oz rye`)).toBeVisible();
+
+for (const [link, [locate, opens]] of Object.entries(ingredientLinks)) {
+  test(`Back from ${link} returns to the recipe`, async ({ page }) => {
+    await load(page, '/bar');
+    await page.getByText(`${TAG} Sour`).click();
+    await recipeOpen(page);
+    expect(path(page)).toBe(`/bar/recipes/${recipeId}`);
+    await locate(page).click();
+    await expect.poll(() => path(page)).toMatch(opens);
+    await page.goBack();
+    await recipeOpen(page);
+    expect(path(page)).toBe(`/bar/recipes/${recipeId}`);
+    // and one more Back closes it, still in the bar
+    await page.goBack();
+    expect(path(page)).toBe('/bar');
+    await expect(page.getByText('2 oz rye')).toBeHidden();
+  });
+}
+
+test('Back from an ingredient of a recipe opened by URL returns to the recipe',
+  async ({ page }) => {
+    await load(page, `/bar/recipes/${recipeId}`);
+    await recipeOpen(page);
+    await ingredientLinks['a bottle chip'][0](page).click();
+    await expect.poll(() => path(page)).toMatch(ingredientLinks['a bottle chip'][1]);
+    await page.goBack();
+    await recipeOpen(page);
+    expect(path(page)).toBe(`/bar/recipes/${recipeId}`);
+  });
