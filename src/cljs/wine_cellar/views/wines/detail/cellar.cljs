@@ -11,7 +11,7 @@
             [reagent-mui.material.box :refer [box]]
             [reagent-mui.material.icon-button :refer [icon-button]]
             [reagent-mui.material.typography :refer [typography]]
-            [reagent-mui.material.text-field :refer [text-field]]
+            [wine-cellar.views.components.text-field :refer [text-field]]
             [reagent-mui.material.tooltip :refer [tooltip]]
             [reagent-mui.material.autocomplete :refer [autocomplete]]
             [wine-cellar.views.components.form-dialog :refer [form-dialog]]

@@ -12,7 +12,7 @@
     [reagent-mui.material.button :refer [button]]
     [reagent-mui.material.chip :refer [chip]]
     [reagent-mui.material.divider :refer [divider]]
-    [reagent-mui.material.text-field :as mui-text-field]
+    [wine-cellar.views.components.text-field :as mui-text-field]
     [reagent-mui.material.select :refer [select]]
     [reagent-mui.material.menu-item :refer [menu-item]]
     [reagent-mui.material.icon-button :refer [icon-button]]

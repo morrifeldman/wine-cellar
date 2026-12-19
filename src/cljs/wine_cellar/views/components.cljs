@@ -10,7 +10,7 @@
             [reagent-mui.material.autocomplete :refer [autocomplete]]
             [reagent-mui.icons.arrow-drop-up :refer [arrow-drop-up]]
             [reagent-mui.icons.arrow-drop-down :refer [arrow-drop-down]]
-            [reagent-mui.material.text-field :refer [text-field]]
+            [wine-cellar.views.components.text-field :refer [text-field]]
             [reagent-mui.material.icon-button :refer [icon-button]]
             [reagent-mui.icons.save :refer [save]]
             [reagent-mui.icons.cancel :refer [cancel]]

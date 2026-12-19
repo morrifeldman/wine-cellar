@@ -1,7 +1,7 @@
 (ns wine-cellar.views.tasting-notes.form
   (:require [reagent.core :as r]
             [reagent-mui.material.grid :refer [grid]]
-            [reagent-mui.material.text-field :as mui-text-field]
+            [wine-cellar.views.components.text-field :as mui-text-field]
             [wine-cellar.api :as api]
             [wine-cellar.dom :as dom]
             [wine-cellar.utils.formatting :refer [format-date-iso today-iso]]

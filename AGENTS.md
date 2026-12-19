@@ -37,6 +37,7 @@ Finishing a task includes shipping it — commit and push without being asked. D
 ## UI/UX
 - **Cards**: Minimalist, label-free, dot-separated metadata
 - **Theme**: Dark burgundy
+- **Text fields**: require `wine-cellar.views.components.text-field`, never `reagent-mui.material.text-field` directly — Reagent's controlled-input write-back fights Android keyboard composition (lag, doubled letters). It keeps the `:value`/`:on-change` API
 
 ## Credentials
 Local dev uses `pass` password manager (paths like `wine-cellar/anthropic-api-key`). See `docs/environment-variables.md`.

@@ -4,7 +4,7 @@
             [reagent-mui.material.box :refer [box]]
             [reagent-mui.material.icon-button :refer [icon-button]]
             [reagent-mui.material.tooltip :refer [tooltip]]
-            [reagent-mui.material.text-field :as mui-text-field]
+            [wine-cellar.views.components.text-field :as mui-text-field]
             [reagent-mui.material.circular-progress :refer [circular-progress]]
             [reagent-mui.icons.send :refer [send]]
             [reagent-mui.icons.camera-alt :refer [camera-alt]]

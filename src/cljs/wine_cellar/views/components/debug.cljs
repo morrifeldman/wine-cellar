@@ -2,7 +2,7 @@
   (:require [reagent.core :as r]
             [wine-cellar.api :as api]
             [cljs.reader :as reader]
-            [reagent-mui.material.text-field :as mui-text-field]))
+            [wine-cellar.views.components.text-field :as mui-text-field]))
 
 ;; Helper functions for managing saved states
 (defn get-saved-states

@@ -7,7 +7,7 @@
     [wine-cellar.common :as common]
     [reagent-mui.material.button :refer [button]]
     [reagent-mui.material.chip :refer [chip]]
-    [reagent-mui.material.text-field :refer [text-field]]
+    [wine-cellar.views.components.text-field :refer [text-field]]
     [reagent-mui.material.select :refer [select]]
     [reagent-mui.material.menu-item :refer [menu-item]]
     [reagent-mui.material.form-control :refer [form-control]]

@@ -6,7 +6,7 @@
             [reagent-mui.material.dialog-content :refer [dialog-content]]
             [reagent-mui.material.dialog-actions :refer [dialog-actions]]
             [reagent-mui.material.button :refer [button]]
-            [reagent-mui.material.text-field :as mui-text-field]
+            [wine-cellar.views.components.text-field :as mui-text-field]
             [reagent-mui.material.list :refer [list]]
             [reagent-mui.material.list-item :refer [list-item]]
             [reagent-mui.material.list-item-button :refer [list-item-button]]

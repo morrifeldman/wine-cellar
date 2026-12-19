@@ -5,7 +5,7 @@
             [reagent-mui.material.paper :refer [paper]]
             [reagent-mui.material.typography :refer [typography]]
             [reagent-mui.material.button :refer [button]]
-            [reagent-mui.material.text-field :refer [text-field]]
+            [wine-cellar.views.components.text-field :refer [text-field]]
             [reagent-mui.material.alert :refer [alert]]
             [reagent-mui.icons.content-copy :refer [content-copy]]
             [reagent-mui.material.table :refer [table]]

@@ -5,7 +5,7 @@
             [reagent-mui.material.typography :refer [typography]]
             [reagent-mui.material.button :refer [button]]
             [reagent-mui.material.icon-button :refer [icon-button]]
-            [reagent-mui.material.text-field :as mui-text-field]
+            [wine-cellar.views.components.text-field :as mui-text-field]
             [reagent-mui.material.select :refer [select]]
             [reagent-mui.material.menu-item :refer [menu-item]]
             [reagent-mui.material.form-control :refer [form-control]]

@@ -3,7 +3,7 @@
             [wine-cellar.views.components :refer
              [date-picker-sx form-field-style format-label]]
             [reagent-mui.material.button :refer [button]]
-            [reagent-mui.material.text-field :as mui-text-field]
+            [wine-cellar.views.components.text-field :as mui-text-field]
             [reagent-mui.material.form-control :refer [form-control]]
             [reagent-mui.material.input-label :refer [input-label]]
             [reagent-mui.material.grid :refer [grid]]

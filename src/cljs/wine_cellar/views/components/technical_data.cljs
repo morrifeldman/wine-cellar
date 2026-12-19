@@ -3,7 +3,7 @@
             [clojure.string :as str]
             [cljs.core.async :refer [go <!]]
             [reagent-mui.material.box :refer [box]]
-            [reagent-mui.material.text-field :refer [text-field]]
+            [wine-cellar.views.components.text-field :refer [text-field]]
             [reagent-mui.material.dialog :refer [dialog]]
             [reagent-mui.material.dialog-title :refer [dialog-title]]
             [reagent-mui.material.dialog-content :refer [dialog-content]]

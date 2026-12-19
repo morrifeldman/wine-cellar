@@ -8,7 +8,7 @@
             [reagent-mui.material.dialog-content :refer [dialog-content]]
             [reagent-mui.material.dialog-title :refer [dialog-title]]
             [reagent-mui.material.icon-button :refer [icon-button]]
-            [reagent-mui.material.text-field :refer [text-field]]
+            [wine-cellar.views.components.text-field :refer [text-field]]
             [reagent-mui.material.typography :refer [typography]]
             [reagent-mui.material.tooltip :refer [tooltip]]
             [reagent-mui.icons.add :refer [add]]

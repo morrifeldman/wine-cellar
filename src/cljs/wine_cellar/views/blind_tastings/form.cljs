@@ -9,7 +9,7 @@
             [reagent-mui.material.grid :refer [grid]]
             [reagent-mui.material.divider :refer [divider]]
             [reagent-mui.material.typography :refer [typography]]
-            [reagent-mui.material.text-field :as mui-text-field]
+            [wine-cellar.views.components.text-field :as mui-text-field]
             [reagent-mui.material.autocomplete :refer [autocomplete]]
             [reagent-mui.material.chip :refer [chip]]
             [wine-cellar.api :as api]
