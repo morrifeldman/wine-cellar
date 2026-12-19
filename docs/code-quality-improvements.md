@@ -330,7 +330,8 @@ tasting note re-rendered 36 components; afterwards only the notes box.
   `wset-shared/without-text` for the WSET boxes. Outside writes (Analyze
   Label, Clear Filters, picking a chat message to edit) just change the state;
   the field puts the new text in the DOM.
-- To check a page, count renders per keystroke by wrapping
-  `reagent.impl.component/do_render` in the dev build (each component's
-  `displayName` is its namespaced fn name).
+- To check a page, count renders per keystroke with `dev/perf/renders.js`
+  (it wraps `reagent.impl.component/do_render` in the dev build; each
+  component's `displayName` is its namespaced fn name).
+  `e2e/text_fields.spec.js` asserts the counts for the text fields.
 
