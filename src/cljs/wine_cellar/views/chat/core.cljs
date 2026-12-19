@@ -88,7 +88,9 @@
        []
        ;; keyed, so the edit banner appearing above the input doesn't
        ;; remount the input (and drop its focus)
-       (cond-> filter-panel (conj (with-meta filter-panel {:key "filters"})))
+       (cond-> filter-panel (conj ^{:key "filters"}
+                                  [box {:id chat-utils/filters-id}
+                                   filter-panel]))
        (cond-> @show-camera? (conj ^{:key "camera"}
                                    [camera-capture handle-camera-capture
                                     handle-camera-cancel]))

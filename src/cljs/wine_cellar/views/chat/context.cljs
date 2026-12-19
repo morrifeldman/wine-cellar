@@ -14,6 +14,7 @@
             [reagent-mui.icons.check :refer [check]]
             [reagent-mui.icons.push-pin :refer [push-pin]]
             [wine-cellar.nav :as nav]
+            [wine-cellar.views.chat.utils :as chat-utils]
             [wine-cellar.utils.filters :refer [filtered-sorted-wines]]))
 
 ;; What the chat sees is the list, unless the user picked something else:
@@ -348,7 +349,8 @@
 (defn- pick!
   "Point the chat at a menu option. Wines that came from the list put its
    settings back, so the list shows them again and the chat follows it; the
-   rest are held on their own."
+   rest are held on their own. Whenever the chat ends up following the list,
+   its filters slide into view, since they now steer what it sees."
   [app-state {:keys [scope source list-state]}]
   (if (and list-state (not= :list source))
     (let [{:keys [filters show-out-of-stock? selected-wine-ids]} list-state]
@@ -359,7 +361,8 @@
                             (update :chat dissoc :scope)))
       ;; The URL owns the checked wines
       (nav/set-selected-wines! (or selected-wine-ids #{})))
-    (set-scope! app-state scope)))
+    (set-scope! app-state scope))
+  (when (or list-state (= :list source)) (chat-utils/reveal-filters!)))
 
 (defn context-bar
   "Says what the chat sees and lets the user point it elsewhere: the list, the

@@ -1,5 +1,6 @@
 (ns wine-cellar.views.chat.utils
   (:require [clojure.string :as string]
+            [reagent.core :as r]
             [wine-cellar.views.components.image-upload :as image-upload]))
 
 (defn escape-regex
@@ -94,6 +95,17 @@
   (->> messages
        (keep-indexed (fn [idx message] (when (= (:id message) message-id) idx)))
        first))
+
+;; The chat's filter bar sits above the messages, which open scrolled to the
+;; bottom, so it is usually out of sight.
+(def filters-id "chat-filters")
+
+(defn reveal-filters!
+  "Slide the chat's filter bar into view, once it has rendered."
+  []
+  (r/after-render #(some-> (.getElementById js/document filters-id)
+                           (.scrollIntoView #js {:behavior "smooth"
+                                                 :block "start"}))))
 
 ;; Scroll intent management
 ;; Intent types: :bottom, :search-match, :position, nil
