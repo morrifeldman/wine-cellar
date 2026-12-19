@@ -118,11 +118,11 @@
 (defn recipe-form
   [app-state]
   (r/with-let
-   [editing-id (get-in @app-state [:bar :editing-recipe-id]) recipe
+   [editing-id @(r/cursor app-state [:bar :editing-recipe-id]) recipe
     (if editing-id
       (first (filter #(= (:id %) editing-id)
-                     (get-in @app-state [:bar :recipes])))
-      (get-in @app-state [:bar :new-recipe])) rows
+                     @(r/cursor app-state [:bar :recipes])))
+      @(r/cursor app-state [:bar :new-recipe])) rows
     (r/atom (mapv make-row (:ingredients recipe))) name-ref (r/atom nil)
     source-ref (r/atom nil) tags-ref (r/atom nil) caption-ref (r/atom nil)
     description-ref (r/atom nil) instructions-ref (r/atom nil) notes-ref
@@ -534,13 +534,13 @@
 
 (defn- recipe-display
   [app-state recipe]
-  (let [all-tags (->> (get-in @app-state [:bar :recipes])
+  (let [all-tags (->> @(r/cursor app-state [:bar :recipes])
                       (mapcat :tags)
                       (remove str/blank?)
                       distinct
                       sort
                       vec)
-        bar (get @app-state :bar)
+        bar @(r/cursor app-state [:bar])
         report (matching/recipe-match-report recipe
                                              (:spirits bar)
                                              (:inventory-items bar))]
@@ -548,7 +548,7 @@
      {:elevation 0
       :id (dom/recipe-id (:id recipe))
       :sx {:p 2 :mb 2 :bgcolor "transparent"}}
-     (when (get-in @app-state [:bar :recipe-mode?])
+     (when @(r/cursor app-state [:bar :recipe-mode?])
        [recipe-mode/recipe-mode-dialog app-state recipe])
      ;; Identity row
      [box {:sx {:mb 2}}
@@ -640,7 +640,7 @@
                                              (:id recipe)))})
        :on-done #(nav/close-bar-recipe!)}
       (let [refreshing? (= (:id recipe)
-                           (get-in @app-state [:bar :refreshing-recipe-id]))]
+                           @(r/cursor app-state [:bar :refreshing-recipe-id]))]
         [button
          {:variant "outlined"
           :disabled refreshing?
@@ -677,7 +677,7 @@
   (let [selected (r/atom nil)
         dialog-name-ref (r/atom nil)]
     (fn [app-state]
-      (let [save-state (get-in @app-state [:chat :save-recipe])
+      (let [save-state @(r/cursor app-state [:chat :save-recipe])
             open? (boolean (:open? save-state))
             recipes (:recipes save-state)
             multi? (> (count recipes) 1)
@@ -916,8 +916,8 @@
   "Re-resolve every recipe's spirit/ingredient links sequentially, with a live
    count naming the recipe being resolved and a stop control."
   [app-state]
-  (let [{:keys [running? done total current]} (get-in @app-state
-                                                      [:bar :refresh-progress])]
+  (let [{:keys [running? done total current]}
+        @(r/cursor app-state [:bar :refresh-progress])]
     [box {:sx {:display "flex" :alignItems "center" :gap 0.5 :mt 2}}
      [button
       {:variant "text"

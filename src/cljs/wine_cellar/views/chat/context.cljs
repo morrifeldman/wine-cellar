@@ -2,6 +2,7 @@
   (:require [cljs.reader :as reader]
             [clojure.string :as string]
             [reagent.core :as r]
+            [wine-cellar.state :as app-state-core]
             [reagent-mui.material.box :refer [box]]
             [reagent-mui.material.button-base :refer [button-base]]
             [reagent-mui.material.list-item-icon :refer [list-item-icon]]
@@ -53,6 +54,18 @@
   (cond (sequential? values) (seq values)
         (some? legacy-value) [legacy-value]))
 
+(def ^:private context-keys
+  "Everything the chat's context reads from app-state."
+  [:chat :wines :filters :selected-wine-ids :show-out-of-stock?
+   :selected-wine-id :view])
+
+(defn- context-state
+  "The slice of app-state the chat's context is worked out from. Read through
+   cursors, so the context bar re-renders when one of these changes rather
+   than on every change to app-state."
+  [app-state]
+  (app-state-core/slice app-state context-keys))
+
 (defn- list-label
   "Names the list's wines by what found them: \"3 red wines · France ·
    ready to drink\" rather than \"3 wines (filtered)\"."
@@ -94,7 +107,7 @@
    history toggle leave visible, else everything visible. An open wine page
    doesn't narrow it; the chat offers that wine on its own."
   [app-state]
-  (let [state @app-state
+  (let [state (context-state app-state)
         visible-ids (map :id (filtered-sorted-wines app-state))
         checked (:selected-wine-ids state)
         ids (vec (sort
@@ -162,7 +175,7 @@
   "What the chat sees now, as {:wine-ids :label :source}, :source being the
    scope it came from (:list, :wine, :conversation or :summary)."
   [app-state]
-  (let [state @app-state
+  (let [state (context-state app-state)
         {:keys [kind wine-id]} (get-in state [:chat :scope])]
     (case kind
       :summary (assoc summary-context :source :summary)
@@ -234,7 +247,7 @@
    whenever what the chat sees differs from the latest note — or, with no
    note yet, whenever there are wines to see."
   [app-state prior-messages]
-  (when-not (= :bar (:view @app-state))
+  (when-not (= :bar @(r/cursor app-state [:view]))
     (let [{:keys [wine-ids label list-state]} (chat-context app-state)
           latest (some :context-note (rseq (vec prior-messages)))]
       (when (if latest
@@ -282,7 +295,7 @@
   "What the chat could look at instead, in menu order. Options that would show
    the same wines as one before them are left out."
   [app-state current previous]
-  (let [state @app-state
+  (let [state (context-state app-state)
         page-wine-id (:selected-wine-id state)
         candidates [(assoc (list-context app-state)
                            :source :list
@@ -349,7 +362,7 @@
   [_app-state]
   (let [anchor-el (r/atom nil)]
     (fn [app-state]
-      (let [state @app-state
+      (let [state (context-state app-state)
             current (chat-context app-state)
             previous (when (seq (get-in state [:chat :messages]))
                        (conversation-context state))

@@ -63,8 +63,11 @@
         pinning? (= id pinning-id)
         ;; For active conversation, use client-side match count for
         ;; consistency with navigation counter
-        chat-state @(r/cursor app-state [:chat])
-        matches (when active? (chat-utils/search-matches chat-state))
+        matches (when active?
+                  (chat-utils/search-matches
+                   {:messages @(r/cursor app-state [:chat :messages])
+                    :local-search-term @(r/cursor app-state
+                                                  [:chat :local-search-term])}))
         display-match-count (if (seq matches) (count matches) match_count)]
     [box
      {:on-click #(if on-select
@@ -135,10 +138,11 @@
 
 (defn- conversation-search-bar
   [app-state search-text handle-search]
-  (let [chat-state @(r/cursor app-state [:chat])
-        term (:local-search-term chat-state)
-        matches (chat-utils/search-matches chat-state)
-        current-idx (:current-match-index chat-state 0)
+  (let [term @(r/cursor app-state [:chat :local-search-term])
+        matches (chat-utils/search-matches
+                 {:messages @(r/cursor app-state [:chat :messages])
+                  :local-search-term term})
+        current-idx (or @(r/cursor app-state [:chat :current-match-index]) 0)
         total (count matches)
         search-val search-text
         active? (and (seq term) (= term search-val) (pos? total))]

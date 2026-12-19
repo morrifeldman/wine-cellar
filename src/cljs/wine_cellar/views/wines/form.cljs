@@ -116,9 +116,9 @@
 
 (defn wine-form
   [app-state]
-  (let [new-wine (:new-wine @app-state)
-        classifications (:classifications @app-state)
-        submitting? (:submitting-wine? @app-state)
+  (let [new-wine @(r/cursor app-state [:new-wine])
+        classifications @(r/cursor app-state [:classifications])
+        submitting? @(r/cursor app-state [:submitting-wine?])
         window-commentary-ref (r/atom nil)
         producer-ref (r/atom nil)
         name-ref (r/atom nil)
@@ -150,7 +150,7 @@
           ;; and blur commits can land after this render's closure was
           ;; captured
           (let [new-wine
-                (cond-> (:new-wine @app-state)
+                (cond-> @(r/cursor app-state [:new-wine])
                   @producer-ref (assoc :producer
                                        (clean-str (ref-value producer-ref)))
                   @name-ref (assoc :name (clean-str (ref-value name-ref)))
@@ -190,7 +190,7 @@
                                    (dissoc :label_image)
                                    (dissoc :label_thumbnail))))}]
        (let [has-label (:label_image new-wine)
-             analyzing? (:analyzing-label? @app-state)]
+             analyzing? @(r/cursor app-state [:analyzing-label?])]
          (when has-label
            [box
             {:sx {:display "flex"
@@ -351,7 +351,7 @@
       [disgorgement-year app-state new-wine]]
      [form-row [dosage app-state new-wine]]
      [form-row
-      (let [suggesting? (:suggesting-drinking-window? @app-state)
+      (let [suggesting? @(r/cursor app-state [:suggesting-drinking-window?])
             ready? (and (:producer new-wine)
                         (:country new-wine)
                         (:region new-wine)
@@ -368,7 +368,9 @@
             (fn []
               ;; fresh deref — the blur commit that enabled this button may
               ;; have landed after this render's new-wine was captured
-              (-> (api/suggest-drinking-window app-state (:new-wine @app-state))
+              (-> (api/suggest-drinking-window app-state
+                                               @(r/cursor app-state
+                                                          [:new-wine]))
                   (.then
                    (fn [result]
                      (let [window-reason (str "Drinking window suggested: "
@@ -390,7 +392,7 @@
                               (str "Failed to suggest drinking window: "
                                    error))))))}]]
          [typography {:variant "body2" :sx {:mt 0.5}}
-          (:window-reason @app-state)]])]
+          @(r/cursor app-state [:window-reason])]])]
      [form-row [drink-from-year app-state new-wine]
       [drink-until-year app-state new-wine]]
      [form-row
@@ -436,7 +438,8 @@
                  (str (:price new-wine)))
         :on-change #(swap! app-state assoc-in [:new-wine :price] %)}]
       [smart-select-field app-state [:new-wine :purveyor] :free-solo true :label
-       "Purchased from" :options (unique-purveyors (:wines @app-state))]
+       "Purchased from" :options
+       (unique-purveyors @(r/cursor app-state [:wines]))]
       [date-field
        {:label "Purchase date"
         :value (:purchase_date new-wine)

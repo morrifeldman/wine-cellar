@@ -1,5 +1,6 @@
 (ns wine-cellar.views.wines.list
   (:require
+    [wine-cellar.state :as app-state-core]
     [wine-cellar.views.components.placeholders :refer
      [loading-block empty-state]]
     [clojure.string :as str]
@@ -25,7 +26,9 @@
 
 (defn wine-card-grid
   [app-state wines]
-  (let [{:keys [selected-wine-ids show-verification-checkboxes?]} @app-state
+  (let [selected-wine-ids @(r/cursor app-state [:selected-wine-ids])
+        show-verification-checkboxes?
+        @(r/cursor app-state [:show-verification-checkboxes?])
         selected-ids (or selected-wine-ids #{})
         show-verification? (boolean show-verification-checkboxes?)]
     [grid {:container true :spacing 2}
@@ -80,7 +83,7 @@
 
 (defn- stats-metric-toggle
   [app-state]
-  (let [metric (or (:stats-metric @app-state) :wines)]
+  (let [metric (or @(r/cursor app-state [:stats-metric]) :wines)]
     [toggle-button-group
      {:size "small"
       :color "primary"
@@ -94,7 +97,7 @@
 
 (defn- window-group-toggle
   [app-state]
-  (let [group (or (:stats-window-group @app-state) :overall)]
+  (let [group (or @(r/cursor app-state [:stats-window-group]) :overall)]
     [toggle-button-group
      {:size "small"
       :color "primary"
@@ -238,7 +241,7 @@
 
 (defn- optimal-window-card
   [app-state optimal-window metric]
-  (let [group (or (:stats-window-group @app-state) :overall)
+  (let [group (or @(r/cursor app-state [:stats-window-group]) :overall)
         dataset (or (get optimal-window group) (get optimal-window :overall))
         series (or (:series dataset) [])
         current-year (:current-year dataset)
@@ -274,7 +277,7 @@
 
 (defn- cumulative-leaving-card
   [app-state cumulative-leaving metric]
-  (let [group (or (:stats-window-group @app-state) :overall)
+  (let [group (or @(r/cursor app-state [:stats-window-group]) :overall)
         dataset (or (get cumulative-leaving group)
                     (get cumulative-leaving :overall))
         series (or (:series dataset) [])
@@ -345,13 +348,13 @@
   "Rendered only while open: the stats walk every wine, and the list re-renders
    this on each change to app-state."
   [app-state]
-  (when (get @app-state :show-collection-stats?)
+  (when @(r/cursor app-state [:show-collection-stats?])
     (let [open? true
-          wines (:wines @app-state)
+          wines @(r/cursor app-state [:wines])
           visible-wines (filtered-sorted-wines app-state)
           stats-data (summary/collection-stats wines
                                                {:visible-wines visible-wines})
-          metric (or (:stats-metric @app-state) :wines)]
+          metric (or @(r/cursor app-state [:stats-metric]) :wines)]
       [modal {:open open? :onClose #(nav/back!) :closeAfterTransition true}
        [backdrop {:sx {:color "white"} :open open?}
         [box
@@ -384,12 +387,16 @@
   [app-state]
   (r/create-class
    {:component-did-mount (fn []
-                           (when-let [pos (:saved-list-scroll-pos @app-state)]
+                           (when-let [pos @(r/cursor app-state
+                                                     [:saved-list-scroll-pos])]
                              (.scrollTo js/window 0 pos)
                              (swap! app-state dissoc :saved-list-scroll-pos)))
     :reagent-render
     (fn [app-state]
-      (let [state @app-state
+      (let [state (app-state-core/slice app-state
+                                        [:wines :loading? :selected-wine-ids
+                                         :show-selected-wines?
+                                         :show-out-of-stock? :selected-wine-id])
             wines (:wines state)]
         [box {:sx {:width "100%" :mt 3}}
          (cond (:loading? state) [loading-block]

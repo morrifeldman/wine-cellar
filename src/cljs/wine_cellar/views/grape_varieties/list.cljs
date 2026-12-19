@@ -31,11 +31,11 @@
 
 (defn grape-variety-form
   [app-state]
-  (let [editing-id (:editing-variety-id @app-state)
+  (let [editing-id @(r/cursor app-state [:editing-variety-id])
         variety (if editing-id
-                  (:editing-variety @app-state)
-                  (:new-grape-variety @app-state))
-        submitting? (:submitting-variety? @app-state)
+                  @(r/cursor app-state [:editing-variety])
+                  @(r/cursor app-state [:new-grape-variety]))
+        submitting? @(r/cursor app-state [:submitting-variety?])
         submit-handler
         (fn []
           (if (empty? (:name variety))
@@ -68,7 +68,7 @@
 
 (defn grape-varieties-list
   [app-state]
-  (let [varieties (:grape-varieties @app-state)]
+  (let [varieties @(r/cursor app-state [:grape-varieties])]
     [box
      [card
       [card-header
@@ -81,7 +81,8 @@
                                              :show-variety-form?
                                              true)} "Add Variety"])}] [divider]
       [card-content
-       (when (:show-variety-form? @app-state) [grape-variety-form app-state])
+       (when @(r/cursor app-state [:show-variety-form?])
+         [grape-variety-form app-state])
        (if (empty? varieties)
          [empty-state "No grape varieties yet. Add some to get started."]
          [list

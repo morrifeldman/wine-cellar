@@ -50,7 +50,8 @@
 
 (defn- load-sensor-data!
   [app-state]
-  (let [{:keys [device-id bucket range]} (:sensor-readings @app-state)
+  (let [{:keys [device-id bucket range]} @(r/cursor app-state
+                                                    [:sensor-readings])
         from (iso-days-ago (range-days range))]
     (api/fetch-latest-sensor-readings app-state {:device-id device-id})
     (api/fetch-sensor-series
@@ -442,11 +443,11 @@
 
 (defn sensor-readings-panel
   [app-state]
-  (let [state (:sensor-readings @app-state)
+  (let [state @(r/cursor app-state [:sensor-readings])
         latest (:latest state)
         series (sort-by :bucket_start (:series state))
         devices (device-options latest)
-        devices-list (or (:devices/list @app-state) [])
+        devices-list (or @(r/cursor app-state [:devices/list]) [])
         dev-sensor-cfgs (device-sensor-configs devices-list)
         loading? (or (:loading-latest? state) (:loading-series? state))]
     (r/with-let

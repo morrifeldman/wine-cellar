@@ -78,8 +78,8 @@
   (let [image-data (r/atom nil)
         show-camera? (r/atom false)]
     (fn [app-state]
-      (let [{:keys [open? extracting? error]} (get-in @app-state
-                                                      [:bar :photo-import])
+      (let [{:keys [open? extracting? error]} @(r/cursor app-state
+                                                         [:bar :photo-import])
             close! (fn []
                      (reset! image-data nil)
                      (reset! show-camera? false)

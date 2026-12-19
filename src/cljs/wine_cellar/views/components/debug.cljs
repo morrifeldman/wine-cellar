@@ -44,7 +44,8 @@
     ;; mode)
     ;; since the backup state should come from the non-headless mode
     ;; or create a new backup from the current state
-    (let [backup-state (or (:_headless_backup_state @app-state) @app-state)]
+    (let [backup-state (or @(r/cursor app-state [:_headless_backup_state])
+                           @app-state)]
       (reset! app-state (assoc new-state :_headless_backup_state backup-state)))
     (api/enable-headless-mode!)
     (js/console.log "Debug state applied successfully")
@@ -62,7 +63,7 @@
     ;; Disable headless mode
     (api/disable-headless-mode!)
     ;; If we have a backup state, restore it
-    (when-let [backup-state (:_headless_backup_state @app-state)]
+    (when-let [backup-state @(r/cursor app-state [:_headless_backup_state])]
       (reset! app-state backup-state))
     (js/console.log "Exited debug mode successfully")
     true

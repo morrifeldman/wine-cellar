@@ -40,7 +40,8 @@
                                          sort
                                          clj->js))]
     (fn [app-state producer-ref]
-      (let [form-data (get-in @app-state [:blind-tastings :form :wset_data] {})
+      (let [form-data
+            (or @(r/cursor app-state [:blind-tastings :form :wset_data]) {})
             selected-country (:guessed_country form-data)
             region-options (->> @classifications
                                 (filter #(or (empty? selected-country)
@@ -155,7 +156,7 @@
    [other-observations-ref (r/atom nil) nose-observations-ref (r/atom nil)
     palate-observations-ref (r/atom nil) final-comments-ref (r/atom nil)
     producer-ref (r/atom nil)]
-   (let [blind-state (:blind-tastings @app-state)
+   (let [blind-state @(r/cursor app-state [:blind-tastings])
          open? (:show-form? blind-state)
          submitting? (:submitting? blind-state)
          form-data (or (:form blind-state) {})
@@ -173,7 +174,7 @@
            ;; re-read form state at submit time — blur-committed fields
            ;; (country/region) swap app-state after this render's closures
            ;; were captured, and the Save click can beat the re-render
-           (let [form-data (or (get-in @app-state [:blind-tastings :form]) {})
+           (let [form-data (or @(r/cursor app-state [:blind-tastings :form]) {})
                  wset-data (or (:wset_data form-data) {})
                  other-obs (when @other-observations-ref
                              (.-value @other-observations-ref))

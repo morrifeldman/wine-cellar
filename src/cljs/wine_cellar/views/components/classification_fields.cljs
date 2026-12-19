@@ -1,7 +1,8 @@
 ;; Create a new file:
 ;; src/cljs/wine_cellar/views/components/classification_fields.cljs
 (ns wine-cellar.views.components.classification-fields
-  (:require [wine-cellar.utils.formatting :refer
+  (:require [reagent.core :as r]
+            [wine-cellar.utils.formatting :refer
              [unique-countries regions-for-country appellations-for-region
               classifications-for-appellation designations-for-classification]]
             [wine-cellar.views.components.form :as form]
@@ -26,7 +27,7 @@
                     :appellation false
                     :classification false
                     :designation false}}}]
-  (let [data (get-in @app-state path)
+  (let [data @(r/cursor app-state path)
         country (:country data)
         region (:region data)
         appellation (:appellation data)

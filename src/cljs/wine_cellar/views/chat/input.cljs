@@ -169,7 +169,8 @@
                                         :borderRadius 2}}
        :placeholder
        (cond has-image? "Add a message to go with your image..."
-             (unanswered-question? @app-state)
+             (unanswered-question?
+              {:chat {:messages @(r/cursor app-state [:chat :messages])}})
              "Press Send to ask again, or type a new message..."
              :else (let [is-mobile? (and js/navigator.maxTouchPoints
                                          (> js/navigator.maxTouchPoints 0))]

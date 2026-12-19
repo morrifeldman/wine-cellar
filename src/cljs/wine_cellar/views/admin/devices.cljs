@@ -116,10 +116,10 @@
 
 (defn devices-page
   [app-state]
-  (let [devices (or (get @app-state :devices/list) [])
-        loading? (get @app-state :devices/loading?)
-        error (get @app-state :devices/error)
-        approve-error (get @app-state :devices/approve-error)]
+  (let [devices (or @(r/cursor app-state [:devices/list]) [])
+        loading? @(r/cursor app-state [:devices/loading?])
+        error @(r/cursor app-state [:devices/error])
+        approve-error @(r/cursor app-state [:devices/approve-error])]
     [box {:sx {:maxWidth 900 :mx "auto" :my 3}}
      [typography {:variant "h5" :sx {:mb 2}} "Devices"]
      (when loading? [typography {:variant "body2"} "Loading…"])

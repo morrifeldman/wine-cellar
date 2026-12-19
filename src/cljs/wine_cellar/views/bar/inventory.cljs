@@ -207,16 +207,16 @@
   [app-state]
   ;; Seed the add form from a one-shot left by a recipe ingredient that has
   ;; no item here yet, then clear it.
-  (let [prefill (get-in @app-state [:bar :new-inventory-item])
+  (let [prefill @(r/cursor app-state [:bar :new-inventory-item])
         _ (when prefill
             (swap! app-state update :bar dissoc :new-inventory-item)
             (swap! app-state assoc-in [:bar :show-inventory-form?] true))
         form-data (r/atom (or prefill {}))
         editing-id (r/atom nil)]
     (fn []
-      (let [items (get-in @app-state [:bar :inventory-items])
-            show-form? (get-in @app-state [:bar :show-inventory-form?])
-            highlighted (get-in @app-state [:bar :highlight-item-ids])
+      (let [items @(r/cursor app-state [:bar :inventory-items])
+            show-form? @(r/cursor app-state [:bar :show-inventory-form?])
+            highlighted @(r/cursor app-state [:bar :highlight-item-ids])
             grouped (group-by :category items)]
         [box (when show-form? [add-item-form app-state form-data])
          (for [cat category-order

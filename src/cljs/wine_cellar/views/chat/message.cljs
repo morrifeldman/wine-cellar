@@ -156,9 +156,9 @@
   "Renders a single chat message bubble"
   [{:keys [text is-user timestamp id]} on-edit on-fork app-state global-offset
    last-ai-id]
-  (let [chat-state @(r/cursor app-state [:chat])
-        search-term (:local-search-term chat-state)
-        current-match-idx (:current-match-index chat-state 0)]
+  (let [search-term @(r/cursor app-state [:chat :local-search-term])
+        current-match-idx (or @(r/cursor app-state [:chat :current-match-index])
+                              0)]
     [box
      (cond-> {:sx {:display "flex"
                    :justify-content (if is-user "flex-end" "flex-start")
@@ -278,8 +278,7 @@
       :reagent-render
       (fn []
         (let [current-messages @messages-atom
-              chat-state @(r/cursor app-state [:chat])
-              search-term (:local-search-term chat-state)
+              search-term @(r/cursor app-state [:chat :local-search-term])
               prefix-match-counts
               (if (seq search-term)
                 (let [escaped (escape-regex search-term)

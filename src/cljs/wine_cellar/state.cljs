@@ -1,5 +1,14 @@
 (ns wine-cellar.state
-  (:require [wine-cellar.nav :as nav]))
+  (:require [reagent.core :as r]
+            [wine-cellar.nav :as nav]))
+
+(defn slice
+  "The top-level keys ks of app-state, as a map, read through one cursor per
+   key. A view that calls this during render re-renders when one of those
+   values changes, rather than on every change to app-state the way
+   `@app-state` would."
+  [app-state ks]
+  (into {} (map (fn [k] [k @(r/cursor app-state [k])])) ks))
 
 (def default-recipe-filters
   "Recipe-tab filter selections. They live in app-state so a trip to another

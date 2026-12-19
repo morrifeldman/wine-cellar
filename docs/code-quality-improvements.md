@@ -85,6 +85,14 @@ below.
 - [ ] 5.5 AI config + capabilities — capabilities done (`common/provider-supports?`). Not done: folding the model/key `defstate`s into one config, which reopens the mount start-order hazard for little gain.
 - [x] 5.6 Prompt field lists generated from the schemas, and the "return only JSON" wording dropped. Tried against Anthropic with real labels: the spirit name now follows the prompt (expression, not brand), which the old schema contradicted. OpenAI and Gemini untried (no credits).
 
+**Phase 7: rendering (§7)**
+- [x] 7.1 Wine detail page reads app-state through cursors; the tasting-note text lives in app-state and the DOM-reading unsaved-work check is gone. Also the app shell (`main.cljs`), the chat dialog (closed, it no longer builds the filter bar) and `filtered-sorted-wines`.
+- [x] 7.2 Wine list and filters. Each filter control reads only its own setting, so a search commit re-renders 7 components instead of 17; ticking a card re-renders 6 instead of 15.
+- [x] 7.3 Add-wine form
+- [x] 7.4 Bar: recipes, spirits, mixers, photo import. Recipe search went from 10 renders a keystroke to 6.
+- [x] 7.5 Chat: context bar, input, sidebar and message bubbles read only their keys. Four letters typed into the sidebar search re-rendered every message bubble 12 times (386 renders); now 34, none of them bubbles.
+- [x] 7.6 Blind tastings, sensors, admin pages, grape varieties, classifications. The debug panel still reads all of app-state on purpose (it shows its size) and only renders when debug controls are on. Every other `@app-state` left in the frontend runs outside render.
+
 ---
 
 ## 0. Bugs and security issues found along the way
@@ -294,3 +302,28 @@ The replace-by-id pattern appears 12 times, remove-by-id 7 times and prepend 4 t
 6. **AI layer:** schemas → task table → HTTP layer → config/capabilities → prompt generation.
 
 Rough total, if everything is done: about 3,000 fewer lines out of ~26k.
+
+---
+
+## 7. Rendering: read app-state through cursors
+
+A view that derefs `app-state` during render depends on the whole map, so any
+change anywhere re-renders it. Before 7.1, typing one letter into a controlled
+tasting note re-rendered 36 components; afterwards only the notes box.
+
+- During render, read the slice you need: `@(r/cursor app-state [:k])`, or
+  `@(r/track f app-state)` for a value derived from several keys. Reagent
+  caches both by atom and path/args, so creating them in render is fine, and
+  re-renders only when the value changes (`=`).
+- Event handlers can deref `app-state` freely; nothing subscribes outside
+  render.
+- Pass children values, not the atom to re-read: Reagent skips a child whose
+  arguments are unchanged (see `wine-card`).
+- A helper that a view calls during render counts as the view reading:
+  `filtered-sorted-wines` reads its inputs through cursors for this reason.
+- `wine-cellar.state/slice` reads several top-level keys at once as a map,
+  for views that pass a `state` map to helpers.
+- To check a page, count renders per keystroke by wrapping
+  `reagent.impl.component/do_render` in the dev build (each component's
+  `displayName` is its namespaced fn name).
+

@@ -650,4 +650,4 @@
     {:variant variant
      :color color
      :onClick (or on-click #(swap! app-state update-in path not))}
-    (if (get-in @app-state path) hide-text show-text)]])
+    (if @(r/cursor app-state path) hide-text show-text)]])

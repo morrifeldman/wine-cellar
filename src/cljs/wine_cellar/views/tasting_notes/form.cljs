@@ -179,7 +179,8 @@
          ;; field
          ;; (e.g. Source) swaps app-state after this render's updated-note
          ;; was captured, and the submit click can beat the re-render
-         #(let [note-data (collect-note-data (:new-tasting-note @app-state)
+         #(let [note-data (collect-note-data @(r/cursor app-state
+                                                        [:new-tasting-note])
                                              other-obs-ref
                                              nose-obs-ref
                                              palate-obs-ref

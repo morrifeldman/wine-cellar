@@ -28,8 +28,8 @@
 
 (defn edit-classification-form
   [app-state]
-  (let [classification (:editing-classification @app-state)
-        classifications (:classifications @app-state)]
+  (let [classification @(r/cursor app-state [:editing-classification])
+        classifications @(r/cursor app-state [:classifications])]
     [box [dialog-title "Edit Classification"]
      [dialog-content
       [box {:sx {:mt 2}}
@@ -101,7 +101,7 @@
 
 (defn classifications-page
   [app-state]
-  (let [classifications (:classifications @app-state)]
+  (let [classifications @(r/cursor app-state [:classifications])]
     [box
      [typography {:variant "h4" :component "h1" :sx {:mb 2}}
       "Wine Classifications"]
@@ -117,9 +117,9 @@
         :start-icon (r/as-element [add])
         :on-click #(swap! app-state assoc :creating-classification? true)}
        "Add Classification"]]
-     (when (:creating-classification? @app-state)
+     (when @(r/cursor app-state [:creating-classification?])
        [paper {:sx {:p 3 :mb 3}} [classification-form app-state]])
-     (when (:editing-classification @app-state)
+     (when @(r/cursor app-state [:editing-classification])
        [dialog
         {:open true
          :on-close #(swap! app-state dissoc :editing-classification)

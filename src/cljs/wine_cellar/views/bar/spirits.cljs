@@ -88,7 +88,7 @@
         {:variant "contained"
          :color "secondary"
          :size "small"
-         :disabled (:analyzing-spirit-label? @app-state)
+         :disabled @(r/cursor app-state [:analyzing-spirit-label?])
          :on-click
          (fn []
            (-> (api/analyze-spirit-label app-state @label-image)
@@ -116,9 +116,9 @@
                          (swap! app-state assoc
                            :error
                            (str "Failed to analyze label: " err))))))
-         :start-icon (when-not (:analyzing-spirit-label? @app-state)
+         :start-icon (when-not @(r/cursor app-state [:analyzing-spirit-label?])
                        (r/as-element [auto-awesome]))}
-        (cond (:analyzing-spirit-label? @app-state)
+        (cond @(r/cursor app-state [:analyzing-spirit-label?])
               [box {:sx {:display "flex" :alignItems "center"}}
                [circular-progress {:size 16 :sx {:mr 0.5}}] "Analyzing..."]
               @submitting? "Creating..."
@@ -200,7 +200,7 @@
   "Inline-edit detail view for a spirit."
   [_app-state]
   (fn [app-state]
-    (let [bar (get @app-state :bar)
+    (let [bar @(r/cursor app-state [:bar])
           editing-id (:editing-spirit-id bar)
           spirit (first (filter #(= (:id %) editing-id) (:spirits bar)))]
       (when spirit

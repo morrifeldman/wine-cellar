@@ -48,10 +48,10 @@
   [app-state]
   (r/with-let
    [search-text (r/atom "") selected-wine-id (r/atom nil)]
-   (let [blind-state (:blind-tastings @app-state)
+   (let [blind-state @(r/cursor app-state [:blind-tastings])
          open? (:show-link-dialog? blind-state)
          linking-note-id (:linking-note-id blind-state)
-         wines (:wines @app-state)
+         wines @(r/cursor app-state [:wines])
          filtered-wines (filter-wines wines @search-text)
          linking? (some? linking-note-id)
          close! #(do (reset! search-text "")

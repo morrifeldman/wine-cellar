@@ -1,5 +1,6 @@
 (ns wine-cellar.views.bar.core
-  (:require [reagent-mui.material.box :refer [box]]
+  (:require [reagent.core :as r]
+            [reagent-mui.material.box :refer [box]]
             [reagent-mui.material.tabs :refer [tabs]]
             [reagent-mui.material.tab :refer [tab]]
             [reagent-mui.material.button :refer [button]]
@@ -25,7 +26,7 @@
 
 (defn bar-page
   [app-state]
-  (let [active-tab (get-in @app-state [:bar :active-tab] :recipes)
+  (let [active-tab (or @(r/cursor app-state [:bar :active-tab]) :recipes)
         tab-index (get tab-values active-tab 0)]
     [box
      [box

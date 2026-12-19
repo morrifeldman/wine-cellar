@@ -347,7 +347,7 @@
     :or {required false disabled false free-solo false}}]
   (let [derived-label (format-label (last path))
         field-label (or label derived-label)
-        field-value (get-in @app-state path)
+        field-value @(r/cursor app-state path)
         on-change-fn (or on-change #(swap! app-state assoc-in path %))]
     [select-field
      {:multiple false

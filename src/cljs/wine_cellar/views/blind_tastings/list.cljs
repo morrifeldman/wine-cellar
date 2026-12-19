@@ -148,7 +148,7 @@
    {:component-did-mount (fn [_] (api/fetch-blind-tastings app-state))
     :reagent-render
     (fn [app-state]
-      (let [blind-state (:blind-tastings @app-state)
+      (let [blind-state @(r/cursor app-state [:blind-tastings])
             loading? (:loading? blind-state)
             notes (:list blind-state)
             pending (filter #(nil? (:wine_id %)) notes)

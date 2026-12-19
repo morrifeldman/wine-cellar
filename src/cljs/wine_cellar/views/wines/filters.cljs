@@ -106,9 +106,16 @@
                                                   search-commit-delay-ms)))}])
    (finally (when @pending (commit!)))))
 
+(defn- filter-values
+  "The filter settings ks, as a map, one cursor each: a filter control
+   re-renders when its own setting changes, not when any filter does (the
+   search box commits to :filters as you type)."
+  [app-state ks]
+  (into {} (map (fn [k] [k @(r/cursor app-state [:filters k])])) ks))
+
 (defn country-filter
   [app-state classifications]
-  (let [filters (:filters @app-state)]
+  (let [filters (filter-values app-state [:country])]
     [grid {:item true :xs 12 :md 2}
      [form-control
       {:variant "outlined" :fullWidth true :size "small" :sx {:mt 0}}
@@ -126,7 +133,7 @@
 
 (defn region-filter
   [app-state classifications]
-  (let [filters (:filters @app-state)]
+  (let [filters (filter-values app-state [:country :region])]
     [grid {:item true :xs 12 :md 2}
      [form-control
       {:variant "outlined"
@@ -149,7 +156,7 @@
 
 (defn style-selector
   [app-state & [{:keys [sx] :as opts}]]
-  (let [filters (:filters @app-state)
+  (let [filters (filter-values app-state [:style :styles])
         selected-styles (let [raw (:styles filters)
                               legacy (:style filters)]
                           (cond (sequential? raw) (vec raw)
@@ -209,7 +216,7 @@
 
 (defn variety-filter
   [app-state]
-  (let [filters (:filters @app-state)
+  (let [filters (filter-values app-state [:varieties :variety])
         selected-varieties (let [raw (:varieties filters)
                                  legacy (:variety filters)]
                              (cond (sequential? raw) (vec raw)
@@ -230,7 +237,7 @@
                         (or (= value "__clear__") (= value {"__clear__" true})))
         label-id "variety-filter-label"
         select-id "variety-filter-select"
-        varieties (sort (unique-varieties (:wines @app-state)))]
+        varieties (sort (unique-varieties @(r/cursor app-state [:wines])))]
     [grid {:item true :xs 12 :md 2}
      [form-control
       {:variant "outlined" :fullWidth true :size "small" :sx {:mt 0}}
@@ -277,7 +284,7 @@
 
 (defn price-range-filter
   [app-state]
-  (let [filters (:filters @app-state)]
+  (let [filters (filter-values app-state [:price-range])]
     [grid {:item true :xs 12 :md 2}
      [box {:sx {:px 2}}
       [typography {:variant "subtitle2" :sx {:mb 1}} "Price Range"]
@@ -299,7 +306,7 @@
 
 (defn tasting-window-filter
   [app-state]
-  (let [filters (:filters @app-state)]
+  (let [filters (filter-values app-state [:tasting-window])]
     [grid {:item true :xs 12 :md 2}
      [form-control
       {:variant "outlined" :fullWidth true :size "small" :sx {:mt 0}}
@@ -319,8 +326,8 @@
 
 (defn verification-filter
   [app-state]
-  (let [filters (:filters @app-state)]
-    (when (:show-verification-checkboxes? @app-state)
+  (let [filters (filter-values app-state [:verification])]
+    (when @(r/cursor app-state [:show-verification-checkboxes?])
       [grid {:item true :xs 12 :md 2}
        [form-control
         {:variant "outlined" :fullWidth true :size "small" :sx {:mt 0}}
@@ -339,7 +346,7 @@
 
 (defn column-filter
   [app-state]
-  (let [filters (:filters @app-state)
+  (let [filters (filter-values app-state [:columns])
         selected-columns (or (:columns filters) #{})
         columns ["A" "B" "C" "D" "E" "F" "G" "H" "I" "J"]]
     [grid {:item true :xs 12}
@@ -391,7 +398,10 @@
 (defn filter-header
   ([app-state count-info] (filter-header app-state count-info nil))
   ([app-state count-info {:keys [compact?]}]
-   (let [state @app-state
+   (let [state (app-state-core/slice app-state
+                                     [:show-out-of-stock? :selected-wine-ids
+                                      :show-selected-wines? :show-filters?
+                                      :filters :wines])
          gap (if compact? 0.4 0.75)
          button-gap (if compact? 0.5 {:xs 0.5 :md 1})
          button-color (if (:show-out-of-stock? state) "secondary" "primary")
@@ -527,7 +537,7 @@
             :minWidth (if compact? 160 {:xs 100 :sm 180})
             :maxWidth {:xs 220 :sm 320}}}
       [select
-       {:value (let [sort-state (:sort @app-state)
+       {:value (let [sort-state @(r/cursor app-state [:sort])
                      current-field (:field sort-state)]
                  (if current-field (name current-field) "producer"))
         :size "small"
@@ -551,7 +561,7 @@
        [menu-item {:value "created_at"} "Date Added"]
        [menu-item {:value "updated_at"} "Last Updated"]
        [menu-item {:value "last_activity_at"} "Recent Activity"]]]
-     (let [current-direction (get-in @app-state [:sort :direction])]
+     (let [current-direction @(r/cursor app-state [:sort :direction])]
        [box {:sx {:alignSelf "center" :display "flex"}}
         [tooltip
          {:title (if (= current-direction :asc) "Ascending" "Descending")}
@@ -587,7 +597,7 @@
   [app-state]
   (r/with-let
    [sort-anchor (r/atom nil) style-anchor (r/atom nil)]
-   (let [state @app-state
+   (let [state (app-state-core/slice app-state [:sort :filters])
          sort-state (:sort state)
          field (or (some-> (:field sort-state)
                            name)
@@ -672,7 +682,7 @@
   ([app-state] (filter-bar app-state nil))
   ([app-state count-info] (filter-bar app-state count-info nil))
   ([app-state count-info {:keys [paper-sx]}]
-   (let [classifications (:classifications @app-state)]
+   (let [classifications @(r/cursor app-state [:classifications])]
      [paper
       {:elevation 1
        :sx (merge {:p {:xs 2 :md 3} :mb 3 :borderRadius 2} paper-sx)}
@@ -681,14 +691,14 @@
        [box {:sx {:display "flex" :alignItems "center" :gap 0.5}}
         [sort-filter-chip app-state]
         [box {:sx {:ml "auto"}} [clear-filters-btn app-state]]]]
-      [collapse {:in (:show-filters? @app-state) :timeout "auto"}
+      [collapse {:in @(r/cursor app-state [:show-filters?]) :timeout "auto"}
        [box {:sx {:pt 1.5}}
         [filter-controls-grid app-state classifications 2]]]])))
 
 (defn compact-filter-bar
   ([app-state] (compact-filter-bar app-state nil))
   ([app-state count-info]
-   (let [classifications (:classifications @app-state)]
+   (let [classifications @(r/cursor app-state [:classifications])]
      [box
       {:sx {:px 1.5
             :py 1
@@ -698,7 +708,7 @@
             :borderRadius 2
             :backgroundColor "background.default"}}
       [filter-header app-state count-info {:compact? true}]
-      [collapse {:in (:show-filters? @app-state) :timeout "auto"}
+      [collapse {:in @(r/cursor app-state [:show-filters?]) :timeout "auto"}
        [box {:sx {:display "flex" :flexDirection "column" :gap 1}}
         [box {:sx {:mt 1}} [search-field app-state]]
         [filter-controls-grid app-state classifications 2]
