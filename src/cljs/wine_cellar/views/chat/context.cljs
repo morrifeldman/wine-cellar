@@ -178,6 +178,12 @@
   [state]
   (= :summary (get-in state [:chat :scope :kind])))
 
+(defn following-list?
+  "Whether the chat sees the list, so the list's filters steer it."
+  [state]
+  (not (#{:summary :wine :conversation :earlier}
+        (get-in state [:chat :scope :kind]))))
+
 (defn chat-context
   "What the chat sees now, as {:wine-ids :label :source}, :source being the
    scope it came from (:list, :wine, :conversation or :summary)."

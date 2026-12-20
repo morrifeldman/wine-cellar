@@ -8,6 +8,7 @@
             [reagent-mui.material.grid :refer [grid]]
             [reagent-mui.material.button :refer [button]]
             [reagent-mui.material.box :refer [box]]
+            [reagent-mui.material.collapse :refer [collapse]]
             [reagent-mui.material.icon-button :refer [icon-button]]
             [reagent-mui.material.circular-progress :refer [circular-progress]]
             [reagent-mui.material.tooltip :refer [tooltip]]
@@ -88,9 +89,7 @@
        []
        ;; keyed, so the edit banner appearing above the input doesn't
        ;; remount the input (and drop its focus)
-       (cond-> filter-panel (conj ^{:key "filters"}
-                                  [box {:id chat-utils/filters-id}
-                                   filter-panel]))
+       (cond-> filter-panel (conj (with-meta filter-panel {:key "filters"})))
        (cond-> @show-camera? (conj ^{:key "camera"}
                                    [camera-capture handle-camera-capture
                                     handle-camera-cancel]))
@@ -143,6 +142,17 @@
     :full-width true
     :PaperProps {:sx {:py 2 :px 2 :height "85vh"}}}
    (chat-dialog-header header-props) (chat-dialog-content content-props)])
+
+(defn- chat-filter-panel
+  [app-state]
+  (let [wines (or @(r/cursor app-state [:wines]) [])
+        base-wines (if @(r/cursor app-state [:show-out-of-stock?])
+                     wines
+                     (filter #(pos? (or (:quantity %) 0)) wines))]
+    [wine-filters/filter-bar app-state
+     {:visible (count (filtered-sorted-wines app-state))
+      :total (count base-wines)}
+     {:paper-sx {:backgroundColor "background.default"}}]))
 
 (defn- chat-without-draft
   "The chat slice minus the message being typed, which only the message box
@@ -225,22 +235,17 @@
             pinning-id (:pinning-conversation-id chat-state)
             renaming-id (:renaming-conversation-id chat-state)
             conversation-messages (vec (or (:messages chat-state) []))
-            wines-mode? (not (chat-context/summary? {:chat chat-state}))
             bar-view? (= :bar @(r/cursor app-state [:view]))
-            ;; The wine counts and the filter bar read the wine list, so
-            ;; build them only while the chat is open: closed, the dialog
-            ;; then re-renders only when the chat's own state changes.
+            ;; The filters steer the chat only while it follows the list,
+            ;; so they slide in and out with that; hidden, they unmount and
+            ;; stop reading the wine list.
             filter-panel
-            (when (and is-open (not bar-view?) wines-mode?)
-              (let [wines (or @(r/cursor app-state [:wines]) [])
-                    base-wines (if @(r/cursor app-state [:show-out-of-stock?])
-                                 wines
-                                 (filter #(pos? (or (:quantity %) 0)) wines))]
-                (wine-filters/filter-bar
-                 app-state
-                 {:visible (count (filtered-sorted-wines app-state))
-                  :total (count base-wines)}
-                 {:paper-sx {:backgroundColor "background.default"}})))
+            (when (and is-open (not bar-view?))
+              [collapse
+               {:in (chat-context/following-list? {:chat chat-state})
+                :timeout "auto"
+                :unmountOnExit true}
+               [box {:id chat-utils/filters-id} [chat-filter-panel app-state]]])
             context-indicator (if bar-view?
                                 [typography
                                  {:variant "caption"

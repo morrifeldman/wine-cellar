@@ -101,11 +101,16 @@
 (def filters-id "chat-filters")
 
 (defn reveal-filters!
-  "Slide the chat's filter bar into view, once it has rendered."
+  "Slide the chat's filter bar into view, once it has rendered. Sliding in, it
+   mounts a frame or two after the render that asks for it, so look for a few
+   frames."
   []
-  (r/after-render #(some-> (.getElementById js/document filters-id)
-                           (.scrollIntoView #js {:behavior "smooth"
-                                                 :block "start"}))))
+  (letfn [(reveal [frames-left]
+            (if-let [el (.getElementById js/document filters-id)]
+              (.scrollIntoView el #js {:behavior "smooth" :block "start"})
+              (when (pos? frames-left)
+                (js/requestAnimationFrame #(reveal (dec frames-left))))))]
+    (r/after-render #(reveal 10))))
 
 ;; Scroll intent management
 ;; Intent types: :bottom, :search-match, :position, nil
