@@ -18,26 +18,18 @@
 
 (defstate default-effort :start (config-utils/ai-model :anthropic :effort))
 
-(defn- haiku?
-  "Haiku 4.5 is the odd one out among the models we use: it still takes
-   temperature but rejects effort, while every newer model is the reverse."
-  [model-name]
-  (str/includes? (str model-name) "haiku"))
-
 (defn- build-request-body
-  "max_tokens is generous because the newer models always think before
-   answering, and that thinking counts against the limit."
-  [{:keys [system messages tools output_config max_tokens temperature effort
-           metadata stop_sequences cache_control]} model-override]
+  "max_tokens is generous because the models think before answering, and that
+   thinking counts against the limit. Effort is what controls how much they
+   think; they reject temperature. (Haiku 4.5 and older reject effort.)"
+  [{:keys [system messages tools output_config max_tokens effort metadata
+           stop_sequences cache_control]} model-override]
   (-> {:model model-override :max_tokens (or max_tokens 16000)}
       (cond-> system (assoc :system system))
       (assoc :messages messages)
       (cond-> (seq tools) (assoc :tools tools))
       (cond-> output_config (assoc :output_config output_config))
-      (cond-> (not (haiku? model-override)) (assoc-in [:output_config :effort]
-                                             (or effort default-effort)))
-      (cond-> (and temperature (haiku? model-override)) (assoc :temperature
-                                                               temperature))
+      (assoc-in [:output_config :effort] (or effort default-effort))
       (cond-> metadata (assoc :metadata metadata))
       (cond-> cache_control (assoc :cache_control cache_control))
       (cond-> (seq stop_sequences) (assoc :stop_sequences stop_sequences))))
@@ -123,6 +115,9 @@
     "max_tokens" (throw (bad-reply
                          "Claude's reply ran out of room before it finished"
                          parsed))
+    ;; Opus 5.6 stops here when its JSON never came to match the schema
+    "schema_enforcement_failed"
+    (throw (bad-reply "Claude's reply didn't fit the expected format" parsed))
     "pause_turn" (throw (bad-reply
                          "Claude's web lookups took too many rounds to finish"
                          parsed))
@@ -243,8 +238,9 @@
   {:pre [(string? system) (string? user)]}
   (let [request {:system system
                  :messages [{:role "user" :content [{:type "text" :text user}]}]
-                 :max_tokens 40
-                 :temperature 0.2}]
+                 ;; Room to think as well as write the title
+                 :max_tokens 1024
+                 :effort "low"}]
     (call-anthropic-api request false small-model)))
 
 (defn generate-report-commentary
@@ -433,7 +429,8 @@
                                        "List the timed steps in these cocktail "
                                        "instructions:\n\n"
                                        instructions)}]
-                 :max_tokens 1000
+                 :max_tokens 4000
+                 :effort "low"
                  :output_config
                  (json-output {:type "object"
                                :required ["timers"]

@@ -161,7 +161,23 @@
       (is (= 502 (:status (ex-data e))))
       (is (= 1 n)))))
 
+(deftest claude-small-model-requests-leave-room-to-think
+  (let [[_ body] (call :anthropic
+                       #(anthropic/generate-conversation-title window-prompt)
+                       {:status 200 :body (canned :anthropic "Pinot")})]
+    (is (= "claude-small" (:model body)))
+    (is (= "low" (get-in body [:output_config :effort])))
+    (is (not (contains? body :temperature)))
+    (is (<= 1000 (:max_tokens body)))))
+
 (deftest a-cut-short-reply-is-not-an-answer
+  (testing "Claude's JSON never matched the schema"
+    (let [[e] (call-seq #(anthropic/suggest-drinking-window window-prompt)
+                        [{:status 200
+                          :body {:content [{:type "text" :text "{\"drink"}]
+                                 :stop_reason "schema_enforcement_failed"}}])]
+      (is (= 502 (:status (ex-data e))))
+      (is (re-find #"expected format" (ex-message e)))))
   (testing "OpenAI incomplete"
     (let [[e] (call-seq #(openai/generate-wine-summary window-prompt)
                         [{:status 200
