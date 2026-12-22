@@ -22,7 +22,7 @@
             [wine-cellar.utils.formatting :refer [format-date-iso]]
             [wine-cellar.views.components :refer
              [date-input coravin-pour-dialog detail-section drink-dialog
-              out-options gift-dialog minus-menu quantity-control]]))
+              bottle-options gift-dialog minus-menu quantity-control]]))
 
 (defn- cellar-summary
   [wine]
@@ -152,8 +152,7 @@
            :onClick
            (fn [e] (.stopPropagation e) (reset! anchor-el (.-currentTarget e)))}
           [wine-bar {:fontSize "small" :color "primary"}]]]]
-       [minus-menu app-state wine-id anchor-el
-        (into #{:drink :coravin-pour :gift} (out-options wine))
+       [minus-menu app-state wine-id anchor-el (bottle-options wine)
         #(reset! gift-open? true) #(reset! coravin-open? true)
         #(reset! drink-open? true)]]
       (when bottle-open? [open-bottle-level wine]) [out-line app-state wine]

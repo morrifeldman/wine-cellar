@@ -202,11 +202,13 @@
       :rows 2
       :onChange (fn [e] (reset! notes (.. e -target -value)))}]]))
 
-(defn out-options
-  "Out-of-cellar moves open to this wine: out while the cellar has sealed
-   bottles, back while any are out."
+(defn bottle-options
+  "The bottle actions this wine's menu offers, on its card and its page alike.
+   Some depend on its stock: finish the bottle while a Coravin one is open,
+   take out while the cellar has sealed bottles, put back while any are out."
   [wine]
-  (cond-> #{}
+  (cond-> #{:drink :coravin-pour :gift}
+    (:open_bottle_opened_at wine) (conj :finish-open)
     (pos? (common/cellar-count wine)) (conj :take-out)
     (pos? (common/out-count wine)) (conj :put-back)))
 
@@ -231,6 +233,13 @@
      [menu-item {:onClick (fn [] (reset! anchor-el nil) (on-coravin-pour))}
       [list-item-icon [opacity {:fontSize "small" :color "primary"}]]
       "Coravin pour"])
+   (when (:finish-open options)
+     [menu-item
+      {:onClick (fn []
+                  (reset! anchor-el nil)
+                  (api/finish-open-bottle app-state wine-id))}
+      [list-item-icon [opacity {:fontSize "small" :color "primary"}]]
+      "Finish bottle (Coravin)"])
    (when (:take-out options)
      [menu-item
       {:onClick (fn []
@@ -332,12 +341,8 @@
   ([app-state wine-id quantity display-text original-quantity opts]
    (let [mode (:mode opts :detail) ;; :card or :detail
          show-plus? (not= mode :card)
-         minus-options (into (if (= mode :card)
-                               #{:drink :coravin-pour :gift}
-                               #{:drink :coravin-pour :gift :broken
-                                 :correction})
-                             (some-> (:wine opts)
-                                     out-options))
+         minus-options (cond-> (bottle-options (:wine opts))
+                         (not= mode :card) (conj :broken :correction))
          minus-icon (:minus-icon opts [arrow-drop-down {:fontSize "small"}])]
      (r/with-let
       [anchor-el-add (r/atom nil) anchor-el-sub (r/atom nil) gift-open?
