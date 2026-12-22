@@ -24,7 +24,7 @@
             [wine-cellar.common :as common]
             [wine-cellar.utils.formatting :refer [format-date-iso]]
             [wine-cellar.views.components :refer
-             [date-input detail-section oz-input-field]]))
+             [date-input detail-section finish-bottle-dialog oz-input-field]]))
 
 (defn history-date-cell
   [record]
@@ -295,6 +295,19 @@
                 [table-cell {:sx {:whiteSpace "nowrap"}}
                  (pour-notes-text record)]]]))
 
+(defn- finish-bottle-button
+  [app-state wine-id]
+  (r/with-let [open? (r/atom false)]
+              [box {:sx {:mt 1.5}}
+               [button
+                {:size "small"
+                 :variant "outlined"
+                 :color "primary"
+                 :onClick #(reset! open? true)} "Finish bottle"]
+               (when @open?
+                 [finish-bottle-dialog app-state wine-id
+                  #(reset! open? false)])]))
+
 (defn open-bottle-section
   [app-state wine]
   (when (:open_bottle_opened_at wine)
@@ -333,13 +346,7 @@
            [table-body
             (for [p pours]
               ^{:key (:id p)} [open-bottle-pour-row app-state (:id wine) p])]]])
-       [box {:sx {:mt 1.5}}
-        [button
-         {:size "small"
-          :variant "outlined"
-          :color "primary"
-          :onClick #(api/finish-open-bottle app-state (:id wine))}
-         "Finish bottle"]]])))
+       [finish-bottle-button app-state (:id wine)]])))
 
 (defn inventory-history-section
   [app-state wine]

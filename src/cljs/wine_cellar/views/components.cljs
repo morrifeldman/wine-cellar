@@ -3,6 +3,7 @@
             [reagent.core :as r]
             [reagent-mui.material.button :refer [button]]
             [reagent-mui.material.box :refer [box]]
+            [reagent-mui.material.chip :refer [chip]]
             [reagent-mui.material.menu :refer [menu]]
             [reagent-mui.material.menu-item :refer [menu-item]]
             [reagent-mui.material.list-item-icon :refer [list-item-icon]]
@@ -74,14 +75,16 @@
    {:filter "invert(0.7)" :opacity 0.7}})
 
 (defn date-input
-  "A full-width date field for dialogs. value and on-change are YYYY-MM-DD."
-  [{:keys [label value on-change]}]
+  "A full-width date field for dialogs. value, max and on-change are
+   YYYY-MM-DD."
+  [{:keys [label value max on-change]}]
   [text-field
    {:type "date"
     :label (or label "Date")
     :value (or value "")
     :fullWidth true
     :InputLabelProps {:shrink true}
+    :InputProps {:inputProps (cond-> {} max (assoc :max max))}
     :onChange #(on-change (.. % -target -value))
     :sx date-picker-sx}])
 
@@ -91,32 +94,6 @@
   {:width "100%" "& .MuiInputBase-root" {:backgroundColor "container.main"}})
 
 ;; Helper components for quantity control
-
-(defn gift-dialog
-  [app-state wine-id open? on-close]
-  (r/with-let [recipient (r/atom "")]
-              [form-dialog
-               {:open? @open?
-                :title "Gift Recipient"
-                :on-close on-close
-                :save-label "Gift"
-                :on-save (fn []
-                           (api/adjust-wine-quantity
-                            app-state
-                            wine-id
-                            -1
-                            {:reason "gift"
-                             :notes (when-not (str/blank? @recipient)
-                                      (str "Recipient: " @recipient))})
-                           (reset! recipient "")
-                           (on-close))}
-               [text-field
-                {:value @recipient
-                 :label "Who is this for?"
-                 :fullWidth true
-                 :autoFocus true
-                 :onChange (fn [e]
-                             (reset! recipient (.. e -target -value)))}]]))
 
 (defn oz-input-field
   "Whole-oz pour input. Native up/down arrows step by 1, min 1.
@@ -134,45 +111,88 @@
                  :inputProps {:step "1" :min "1"}}
     :onChange (fn [e] (reset! oz-atom (.. e -target -value)))}])
 
-(defn coravin-pour-dialog
-  [app-state wine-id open? on-close]
+(defn- day-field
+  "The day a bottle was drunk, poured or given. Often it's logged the next
+   day, so yesterday is one tap away."
+  [date]
+  [box
+   [date-input
+    {:value @date :max (formatting/today-iso) :on-change #(reset! date %)}]
+   [box {:sx {:display "flex" :gap 1 :mt 1}}
+    (for [[label days-ago] [["Today" 0] ["Yesterday" 1]]
+          :let [day (formatting/days-ago-iso days-ago)
+                picked? (= day @date)]]
+      ^{:key label}
+      [chip
+       {:label label
+        :size "small"
+        :color (if picked? "primary" "default")
+        :variant (if picked? "filled" "outlined")
+        :aria-pressed picked?
+        :onClick #(reset! date day)}])]])
+
+(defn- drink-notes-field
+  [notes]
+  [text-field
+   {:value @notes
+    :label "Notes (optional)"
+    :fullWidth true
+    :multiline true
+    :rows 2
+    :onChange (fn [e] (reset! notes (.. e -target -value)))}])
+
+(defn- drink-details
+  "What every kind of drink records: the day, and a note if there is one."
+  [date notes]
+  {:occurred_at date :notes (when-not (str/blank? notes) (str/trim notes))})
+
+(defn- coravin-pour-dialog
+  [app-state wine-id on-close]
+  (r/with-let [oz (r/atom "2") date (r/atom (formatting/today-iso)) notes
+               (r/atom "")]
+              [form-dialog
+               {:open? true
+                :title "Coravin Pour"
+                :on-close on-close
+                :save-label "Pour"
+                :save-disabled? (str/blank? @date)
+                :on-save (fn []
+                           (let [amount (js/parseFloat @oz)]
+                             (when (and (not (js/isNaN amount)) (pos? amount))
+                               (api/coravin-pour app-state
+                                                 wine-id
+                                                 amount
+                                                 (drink-details @date @notes))
+                               (on-close))))} [day-field date]
+               [oz-input-field oz] [drink-notes-field notes]]))
+
+(defn finish-bottle-dialog
+  "Records the open Coravin bottle as finished."
+  [app-state wine-id on-close]
   (r/with-let
-   [oz (r/atom "2") notes (r/atom "")]
+   [date (r/atom (formatting/today-iso)) notes (r/atom "")]
    [form-dialog
-    {:open? @open?
-     :title "Coravin Pour"
+    {:open? true
+     :title "Finish Bottle"
      :on-close on-close
-     :save-label "Pour"
-     :on-save (fn []
-                (let [amount (js/parseFloat @oz)]
-                  (when (and (not (js/isNaN amount)) (pos? amount))
-                    (api/coravin-pour app-state
-                                      wine-id
-                                      amount
-                                      {:notes (when-not (str/blank? @notes)
-                                                (str/trim @notes))})
-                    (reset! oz "2")
-                    (reset! notes "")
-                    (on-close))))} [oz-input-field oz {:auto-focus? true}]
-    [text-field
-     {:value @notes
-      :label "Notes (optional)"
-      :fullWidth true
-      :multiline true
-      :rows 2
-      :onChange (fn [e] (reset! notes (.. e -target -value)))}]]))
+     :save-label "Finish"
+     :save-disabled? (str/blank? @date)
+     :on-save
+     (fn []
+       (api/finish-open-bottle app-state wine-id (drink-details @date @notes))
+       (on-close))} [day-field date] [drink-notes-field notes]]))
 
 (defn drink-dialog
-  "Full drink-recording modal: backdate the drink, record multiple bottles
-  (e.g. at a party), and add a note."
-  [app-state wine-id quantity open? on-close]
+  "Records drinking one or more bottles (e.g. at a party)."
+  [app-state wine-id quantity on-close]
   (r/with-let
    [bottles (r/atom "1") date (r/atom (formatting/today-iso)) notes (r/atom "")]
    [form-dialog
-    {:open? @open?
+    {:open? true
      :title "Record Drink"
      :on-close on-close
      :save-label "Drink"
+     :save-disabled? (str/blank? @date)
      :on-save (fn []
                 (let [n (js/parseInt @bottles 10)]
                   (when (and (not (js/isNaN n)) (pos? n) (<= n quantity))
@@ -180,27 +200,43 @@
                      app-state
                      wine-id
                      (- n)
-                     {:reason "drunk"
-                      :occurred_at @date
-                      :notes (when-not (str/blank? @notes) (str/trim @notes))})
-                    (on-close))))}
+                     (assoc (drink-details @date @notes) :reason "drunk"))
+                    (on-close))))} [day-field date]
     [text-field
      {:value @bottles
       :type "number"
       :label "Bottles"
       :fullWidth true
-      :autoFocus true
       :helperText (str "Up to " quantity " available")
       :InputProps {:inputProps {:step "1" :min "1" :max quantity}}
       :onChange (fn [e] (reset! bottles (.. e -target -value)))}]
-    [date-input {:value @date :on-change #(reset! date %)}]
+    [drink-notes-field notes]]))
+
+(defn- gift-dialog
+  [app-state wine-id on-close]
+  (r/with-let
+   [recipient (r/atom "") date (r/atom (formatting/today-iso))]
+   [form-dialog
+    {:open? true
+     :title "Gift Bottle"
+     :on-close on-close
+     :save-label "Gift"
+     :save-disabled? (str/blank? @date)
+     :on-save (fn []
+                (api/adjust-wine-quantity
+                 app-state
+                 wine-id
+                 -1
+                 {:reason "gift"
+                  :occurred_at @date
+                  :notes (when-not (str/blank? @recipient)
+                           (str "Recipient: " (str/trim @recipient)))})
+                (on-close))} [day-field date]
     [text-field
-     {:value @notes
-      :label "Notes (optional)"
+     {:value @recipient
+      :label "Who is this for?"
       :fullWidth true
-      :multiline true
-      :rows 2
-      :onChange (fn [e] (reset! notes (.. e -target -value)))}]]))
+      :onChange (fn [e] (reset! recipient (.. e -target -value)))}]]))
 
 (defn bottle-options
   "The bottle actions this wine's menu offers, on its card and its page alike.
@@ -212,32 +248,23 @@
     (pos? (common/cellar-count wine)) (conj :take-out)
     (pos? (common/out-count wine)) (conj :put-back)))
 
-(defn minus-menu
-  [app-state wine-id anchor-el options on-gift on-coravin-pour on-drink]
+(defn- minus-menu
+  [app-state wine-id anchor-el options open-dialog!]
   [menu
    {:anchorEl @anchor-el
     :open (boolean @anchor-el)
     :onClose #(reset! anchor-el nil)}
    (when (:drink options)
-     [menu-item
-      {:onClick
-       (fn []
-         (reset! anchor-el nil)
-         (api/adjust-wine-quantity app-state wine-id -1 {:reason "drunk"}))}
+     [menu-item {:onClick (fn [] (reset! anchor-el nil) (open-dialog! :drink))}
       [list-item-icon [wine-bar {:fontSize "small" :color "primary"}]] "Drink"])
-   (when (:drink options)
-     [menu-item {:onClick (fn [] (reset! anchor-el nil) (on-drink))}
-      [list-item-icon [wine-bar {:fontSize "small" :color "primary"}]]
-      "Drink (details)…"])
    (when (:coravin-pour options)
-     [menu-item {:onClick (fn [] (reset! anchor-el nil) (on-coravin-pour))}
+     [menu-item
+      {:onClick (fn [] (reset! anchor-el nil) (open-dialog! :coravin-pour))}
       [list-item-icon [opacity {:fontSize "small" :color "primary"}]]
       "Coravin pour"])
    (when (:finish-open options)
      [menu-item
-      {:onClick (fn []
-                  (reset! anchor-el nil)
-                  (api/finish-open-bottle app-state wine-id))}
+      {:onClick (fn [] (reset! anchor-el nil) (open-dialog! :finish-open))}
       [list-item-icon [opacity {:fontSize "small" :color "primary"}]]
       "Finish bottle (Coravin)"])
    (when (:take-out options)
@@ -255,7 +282,8 @@
       [list-item-icon [inventory-icon {:fontSize "small" :color "primary"}]]
       "Back to cellar"])
    (when (:gift options)
-     [menu-item {:onClick (fn [] (reset! anchor-el nil) (on-gift))} "Gift"])
+     [menu-item {:onClick (fn [] (reset! anchor-el nil) (open-dialog! :gift))}
+      "Gift"])
    (when (:broken options)
      [menu-item
       {:onClick
@@ -272,6 +300,20 @@
                                             -1
                                             {:reason "correction"}))}
       "Correction"])])
+
+(defn bottle-menu
+  "The menu of things to do with a bottle, and the dialog each opens."
+  [_app-state _wine-id _quantity _anchor-el _options]
+  (let [dialog (r/atom nil)
+        close! #(reset! dialog nil)]
+    (fn [app-state wine-id quantity anchor-el options]
+      [:<> [minus-menu app-state wine-id anchor-el options #(reset! dialog %)]
+       (case @dialog
+         :drink [drink-dialog app-state wine-id quantity close!]
+         :coravin-pour [coravin-pour-dialog app-state wine-id close!]
+         :finish-open [finish-bottle-dialog app-state wine-id close!]
+         :gift [gift-dialog app-state wine-id close!]
+         nil)])))
 
 (defn- restock-dialog
   [app-state wine-id open? on-close]
@@ -345,9 +387,8 @@
                          (not= mode :card) (conj :broken :correction))
          minus-icon (:minus-icon opts [arrow-drop-down {:fontSize "small"}])]
      (r/with-let
-      [anchor-el-add (r/atom nil) anchor-el-sub (r/atom nil) gift-open?
-       (r/atom false) restock-open? (r/atom false) coravin-open? (r/atom false)
-       drink-open? (r/atom false)]
+      [anchor-el-add (r/atom nil) anchor-el-sub (r/atom nil) restock-open?
+       (r/atom false)]
       [box {:display "flex" :alignItems "center"}
        [box
         {:component "span"
@@ -380,20 +421,10 @@
         (when show-plus?
           [plus-menu app-state wine-id anchor-el-add
            #(reset! restock-open? true)])
-        [minus-menu app-state wine-id anchor-el-sub minus-options
-         #(reset! gift-open? true) #(reset! coravin-open? true)
-         #(reset! drink-open? true)]
-        (when @drink-open?
-          [drink-dialog app-state wine-id quantity drink-open?
-           #(reset! drink-open? false)])
-        (when @gift-open?
-          [gift-dialog app-state wine-id gift-open? #(reset! gift-open? false)])
+        [bottle-menu app-state wine-id quantity anchor-el-sub minus-options]
         (when @restock-open?
           [restock-dialog app-state wine-id restock-open?
-           #(reset! restock-open? false)])
-        (when @coravin-open?
-          [coravin-pour-dialog app-state wine-id coravin-open?
-           #(reset! coravin-open? false)])]]))))
+           #(reset! restock-open? false)])]]))))
 
 (defn editable-field-wrapper
   "A generic wrapper for making any field editable.

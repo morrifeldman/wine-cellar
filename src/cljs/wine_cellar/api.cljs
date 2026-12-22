@@ -522,11 +522,13 @@
 
 (defn coravin-pour
   ([app-state wine-id oz] (coravin-pour app-state wine-id oz {}))
-  ([app-state wine-id oz {:keys [notes]}]
+  ([app-state wine-id oz {:keys [notes occurred_at]}]
    (stock-change! app-state
                   wine-id
                   "/coravin-pour"
-                  (cond-> {:oz oz} notes (assoc :notes notes))
+                  (cond-> {:oz oz}
+                    notes (assoc :notes notes)
+                    occurred_at (assoc :occurred_at occurred_at))
                   "Failed to record Coravin pour")))
 
 (defn take-out-of-cellar
@@ -543,11 +545,13 @@
 
 (defn finish-open-bottle
   ([app-state wine-id] (finish-open-bottle app-state wine-id {}))
-  ([app-state wine-id {:keys [notes]}]
+  ([app-state wine-id {:keys [notes occurred_at]}]
    (stock-change! app-state
                   wine-id
                   "/finish-open-bottle"
-                  (cond-> {} notes (assoc :notes notes))
+                  (cond-> {}
+                    notes (assoc :notes notes)
+                    occurred_at (assoc :occurred_at occurred_at))
                   "Failed to finish open bottle")))
 
 (defn update-wine

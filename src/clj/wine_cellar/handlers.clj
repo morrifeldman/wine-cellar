@@ -120,17 +120,22 @@
                       {:reason reason :notes notes :occurred_at occurred_at}))))
 
 (defn coravin-pour
-  [{{{:keys [id]} :path {:keys [oz notes]} :body} :parameters}]
-  (if-wine id #(http/ok (db-api/coravin-pour id oz {:notes notes}))))
+  [{{{:keys [id]} :path {:keys [oz notes occurred_at]} :body} :parameters}]
+  (if-wine
+   id
+   #(http/ok
+     (db-api/coravin-pour id oz {:notes notes :occurred_at occurred_at}))))
 
 (defn take-out-of-cellar
   [{{{:keys [id]} :path {:keys [adjustment]} :body} :parameters}]
   (if-wine id #(http/ok (db-api/take-out-of-cellar id adjustment))))
 
 (defn finish-open-bottle
-  [{{{:keys [id]} :path {:keys [notes]} :body} :parameters}]
+  [{{{:keys [id]} :path {:keys [notes occurred_at]} :body} :parameters}]
   (if-wine id
-           #(if-let [wine (db-api/finish-open-bottle id {:notes notes})]
+           #(if-let [wine (db-api/finish-open-bottle
+                           id
+                           {:notes notes :occurred_at occurred_at})]
               (http/ok wine)
               (http/bad-request "No open bottle to finish"))))
 

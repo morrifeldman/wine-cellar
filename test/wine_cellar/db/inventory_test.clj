@@ -66,6 +66,27 @@
                             #"No bottles"
                             (db/coravin-pour id 2))))))
 
+(deftest coravin-drinking-can-be-backdated
+  (let [id (new-wine! 2)
+        day #(subs (str %) 0 10)
+        history #(map (juxt :reason (comp day :occurred_at))
+                      (db/get-inventory-history id))]
+    (testing "the first pour dates the opening too"
+      (is (= "2026-01-05"
+             (day (:open_bottle_opened_at
+                   (db/coravin-pour id 5 {:occurred_at "2026-01-05"}))))))
+    (testing "a later pour leaves the opening alone"
+      (is (= "2026-01-05"
+             (day (:open_bottle_opened_at
+                   (db/coravin-pour id 5 {:occurred_at "2026-01-06"}))))))
+    (db/finish-open-bottle id {:occurred_at "2026-01-07"})
+    (is (= [["drunk" "2026-01-07"] ["coravin_pour" "2026-01-06"]
+            ["coravin_pour" "2026-01-05"]]
+           (history)))
+    (testing "the pour that empties a bottle dates its finish"
+      (db/coravin-pour id 26 {:occurred_at "2026-01-08"})
+      (is (= ["drunk" "2026-01-08"] (first (history)))))))
+
 (deftest history-records-can-be-corrected-and-deleted
   (let [id (new-wine! 3)
         _ (db/adjust-quantity id -1 {:reason "drunk"})

@@ -496,7 +496,8 @@
      ["/coravin-pour"
       {:post {:summary "Record a Coravin pour from an open or new bottle"
               :parameters {:body (s/keys :req-un [::specs/oz]
-                                         :opt-un [::specs/notes])}
+                                         :opt-un [::specs/notes
+                                                  ::specs/occurred_at])}
               :responses {200 {:body map?}}
               :handler handlers/coravin-pour}}]
      ["/take-out"
@@ -507,7 +508,8 @@
               :handler handlers/take-out-of-cellar}}]
      ["/finish-open-bottle"
       {:post {:summary "Mark the currently open bottle as finished"
-              :parameters {:body (s/keys :opt-un [::specs/notes])}
+              :parameters {:body (s/keys :opt-un
+                                         [::specs/notes ::specs/occurred_at])}
               :responses {200 {:body map?}}
               :handler handlers/finish-open-bottle}}]
      ["/history"

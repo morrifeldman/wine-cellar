@@ -592,12 +592,14 @@
 
 (defn- finish-bottle!
   "Uses up the open bottle: one fewer in stock, nothing open."
-  [tx wine notes]
+  [tx wine {:keys [notes occurred_at]}]
   (let [new-qty (max 0 (dec (:quantity wine)))]
     (record-history! tx
                      wine
                      new-qty
-                     {:change_amount -1 :reason "drunk" :notes notes})
+                     (cond-> {:change_amount -1 :reason "drunk" :notes notes}
+                       occurred_at (assoc :occurred_at
+                                          (->sql-timestamp occurred_at))))
     (set-stock! tx
                 (:id wine)
                 {:quantity new-qty
@@ -665,9 +667,10 @@
 (defn coravin-pour
   "Record a Coravin pour of `oz` ounces from wine `id`. Opens a bottle on the
   first pour and auto-finishes when total poured reaches the bottle volume
-  (derived from bottle_format). Returns the wine's stock columns."
+  (derived from bottle_format). :occurred_at dates the pour, and the opening
+  when it is the first. Returns the wine's stock columns."
   ([id oz] (coravin-pour id oz {}))
-  ([id oz {:keys [notes]}]
+  ([id oz {:keys [notes occurred_at]}]
    (jdbc/with-transaction
     [tx ds]
     (let [wine (stock tx id)
@@ -678,29 +681,38 @@
       (record-history! tx
                        wine
                        (:quantity wine)
-                       {:change_amount 0
-                        :reason "coravin_pour"
-                        :oz oz
-                        :notes (when (seq notes) notes)})
+                       (cond-> {:change_amount 0
+                                :reason "coravin_pour"
+                                :oz oz
+                                :notes (when (seq notes) notes)}
+                         occurred_at (assoc :occurred_at
+                                            (->sql-timestamp occurred_at))))
       (if (>= poured (common/bottle-format->oz (:bottle_format wine)))
-        (finish-bottle! tx wine "Auto-finished after Coravin pours")
+        (finish-bottle! tx
+                        wine
+                        {:notes "Auto-finished after Coravin pours"
+                         :occurred_at occurred_at})
         (set-stock! tx
                     id
                     (cond-> {:open_bottle_oz_poured poured}
                       (nil? (:open_bottle_opened_at wine))
-                      (assoc :open_bottle_opened_at [:now]))))))))
+                      (assoc :open_bottle_opened_at
+                             (or (->sql-timestamp occurred_at) [:now])))))))))
 
 (defn finish-open-bottle
   "Mark the currently open bottle for wine `id` as finished. Decrements quantity
   by 1, clears open state, and writes a 'drunk' inventory_history row. Returns
   the wine's stock columns, or nil if no bottle is open."
   ([id] (finish-open-bottle id {}))
-  ([id {:keys [notes]}]
-   (jdbc/with-transaction
-    [tx ds]
-    (let [wine (stock tx id)]
-      (when (:open_bottle_opened_at wine)
-        (finish-bottle! tx wine (or notes "Finished open bottle")))))))
+  ([id {:keys [notes occurred_at]}]
+   (jdbc/with-transaction [tx ds]
+                          (let [wine (stock tx id)]
+                            (when (:open_bottle_opened_at wine)
+                              (finish-bottle! tx
+                                              wine
+                                              {:notes
+                                               (or notes "Finished open bottle")
+                                               :occurred_at occurred_at}))))))
 
 (defn get-inventory-history
   [wine-id]

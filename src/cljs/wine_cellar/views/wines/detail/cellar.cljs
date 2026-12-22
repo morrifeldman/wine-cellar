@@ -21,8 +21,8 @@
             [wine-cellar.common :as common]
             [wine-cellar.utils.formatting :refer [format-date-iso]]
             [wine-cellar.views.components :refer
-             [date-input coravin-pour-dialog detail-section drink-dialog
-              bottle-options gift-dialog minus-menu quantity-control]]))
+             [date-input detail-section drink-dialog bottle-menu bottle-options
+              quantity-control]]))
 
 (defn- cellar-summary
   [wine]
@@ -53,25 +53,32 @@
 (defn- out-line
   "Bottles out of the cellar but not drunk: drink one or put it back."
   [app-state wine]
-  (let [n (common/out-count wine)]
-    (when (pos? n)
-      [box
-       {:sx
-        {:display "flex" :alignItems "center" :flexWrap "wrap" :gap 1 :mt 0.5}}
-       [move-up {:sx {:fontSize "1rem" :color "text.secondary"}}]
-       [typography {:variant "body2" :sx {:flex 1}}
-        (str n " out of the cellar")]
-       [button
-        {:size "small"
-         :startIcon (r/as-element [wine-bar {:fontSize "small"}])
-         :onClick
-         #(api/adjust-wine-quantity app-state (:id wine) -1 {:reason "drunk"})}
-        "Drink"]
-       [button
-        {:size "small"
-         :color "inherit"
-         :onClick #(api/take-out-of-cellar app-state (:id wine) -1)}
-        "Back to cellar"]])))
+  (r/with-let [drinking? (r/atom false)]
+              (let [n (common/out-count wine)]
+                [:<>
+                 (when (pos? n)
+                   [box
+                    {:sx {:display "flex"
+                          :alignItems "center"
+                          :flexWrap "wrap"
+                          :gap 1
+                          :mt 0.5}}
+                    [move-up {:sx {:fontSize "1rem" :color "text.secondary"}}]
+                    [typography {:variant "body2" :sx {:flex 1}}
+                     (str n " out of the cellar")]
+                    [button
+                     {:size "small"
+                      :startIcon (r/as-element [wine-bar {:fontSize "small"}])
+                      :onClick #(reset! drinking? true)} "Drink"]
+                    [button
+                     {:size "small"
+                      :color "inherit"
+                      :onClick
+                      #(api/take-out-of-cellar app-state (:id wine) -1)}
+                     "Back to cellar"]])
+                 (when @drinking?
+                   [drink-dialog app-state (:id wine) (:quantity wine)
+                    #(reset! drinking? false)])])))
 
 (defn- cellar-edit-modal
   [app-state wine open?]
@@ -127,8 +134,7 @@
 (defn wine-cellar-section
   [app-state wine]
   (r/with-let
-   [modal-open? (r/atom false) anchor-el (r/atom nil) gift-open? (r/atom false)
-    coravin-open? (r/atom false) drink-open? (r/atom false)]
+   [modal-open? (r/atom false) anchor-el (r/atom nil)]
    (let [wine-id (:id wine)
          qty (:quantity wine)
          bottle-open? (boolean (:open_bottle_opened_at wine))]
@@ -152,19 +158,9 @@
            :onClick
            (fn [e] (.stopPropagation e) (reset! anchor-el (.-currentTarget e)))}
           [wine-bar {:fontSize "small" :color "primary"}]]]]
-       [minus-menu app-state wine-id anchor-el (bottle-options wine)
-        #(reset! gift-open? true) #(reset! coravin-open? true)
-        #(reset! drink-open? true)]]
+       [bottle-menu app-state wine-id qty anchor-el (bottle-options wine)]]
       (when bottle-open? [open-bottle-level wine]) [out-line app-state wine]
-      (when @modal-open? [cellar-edit-modal app-state wine modal-open?])
-      (when @drink-open?
-        [drink-dialog app-state wine-id qty drink-open?
-         #(reset! drink-open? false)])
-      (when @gift-open?
-        [gift-dialog app-state wine-id gift-open? #(reset! gift-open? false)])
-      (when @coravin-open?
-        [coravin-pour-dialog app-state wine-id coravin-open?
-         #(reset! coravin-open? false)])])))
+      (when @modal-open? [cellar-edit-modal app-state wine modal-open?])])))
 
 (defn- provenance-summary
   [wine]

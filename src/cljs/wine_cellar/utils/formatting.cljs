@@ -22,14 +22,19 @@
           day (last parts)]
       (str year "-" month "-" day))))
 
-(defn today-iso
-  "Today's date as a YYYY-MM-DD string in local time."
-  []
-  (let [d (js/Date.)
+(defn days-ago-iso
+  "The date n days ago as a YYYY-MM-DD string in local time."
+  [n]
+  (let [d (doto (js/Date.) (as-> d (.setDate d (- (.getDate d) n))))
         pad (fn [n] (if (< n 10) (str "0" n) (str n)))]
     (str (.getFullYear d)
          "-" (pad (inc (.getMonth d)))
          "-" (pad (.getDate d)))))
+
+(defn today-iso
+  "Today's date as a YYYY-MM-DD string in local time."
+  []
+  (days-ago-iso 0))
 
 ;; Data transformation helpers
 (defn unique-countries
