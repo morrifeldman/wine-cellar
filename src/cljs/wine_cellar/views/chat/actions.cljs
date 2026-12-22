@@ -265,7 +265,9 @@
                           (assoc-in [:chat :messages-loading?] false)
                           (assoc-in [:chat :creating-conversation?] false)
                           (assoc-in [:chat :draft-message] nil))))
-   (chat-context/start-fresh! app-state)))
+   (chat-context/start-fresh! app-state)
+   (when (chat-context/filters-first? @app-state)
+     (chat-utils/reveal-filters!))))
 
 (defn close-chat!
   [app-state]

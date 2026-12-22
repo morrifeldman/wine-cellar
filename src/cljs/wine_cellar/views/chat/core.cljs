@@ -188,9 +188,17 @@
         {:keys [editing-message-id handle-edit handle-cancel handle-commit
                 is-editing?]}
         edit-state
+        scroll-dialog-to-bottom!
+        (fn []
+          (when-let [el @dialog-content-ref]
+            (.scrollTo el #js {:top (.-scrollHeight el) :behavior "smooth"})))
         handle-send
         (fn [message-text]
           (chat-utils/set-scroll-intent! app-state {:type :bottom})
+          ;; The first message grows the message area to full height, which
+          ;; would push the message box out of sight.
+          (when (chat-context/new-chat? @app-state)
+            (js/setTimeout scroll-dialog-to-bottom! 100))
           (cond (is-editing?) (when (seq message-text)
                                 (chat-actions/handle-edit-send
                                  app-state
@@ -343,11 +351,9 @@
         (when (and is-open (not @dialog-opened) @dialog-content-ref)
           (reset! dialog-opened true)
           (let [saved-pos @(r/cursor app-state [:chat :saved-scroll-pos])]
-            (js/setTimeout #(do (when @dialog-content-ref
-                                  (.scrollTo @dialog-content-ref
-                                             #js {:top (.-scrollHeight
-                                                        @dialog-content-ref)
-                                                  :behavior "smooth"}))
+            (js/setTimeout #(do (when-not (chat-context/filters-first?
+                                           @app-state)
+                                  (scroll-dialog-to-bottom!))
                                 (chat-utils/set-scroll-intent!
                                  app-state
                                  (if saved-pos

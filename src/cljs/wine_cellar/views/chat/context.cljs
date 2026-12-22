@@ -184,6 +184,18 @@
   (not (#{:summary :wine :conversation :earlier}
         (get-in state [:chat :scope :kind]))))
 
+(defn new-chat?
+  "Whether the chat is empty and no saved conversation is open or loading."
+  [state]
+  (and (empty? (get-in state [:chat :messages]))
+       (nil? (get-in state [:chat :active-conversation-id]))))
+
+(defn filters-first?
+  "Whether to show the filters before the message box: a new chat about the
+   list, when the user is still choosing which wines to discuss."
+  [state]
+  (and (new-chat? state) (not= :bar (:view state)) (following-list? state)))
+
 (defn chat-context
   "What the chat sees now, as {:wine-ids :label :source}, :source being the
    scope it came from (:list, :wine, :conversation or :summary)."
@@ -220,10 +232,8 @@
   "Opening the chat on an empty conversation points it at the page it opened
    on, unless the user had narrowed it to the summary."
   [app-state]
-  (let [{:keys [chat] :as state} @app-state]
-    (when (and (empty? (:messages chat))
-               (nil? (:active-conversation-id chat))
-               (not (summary? state)))
+  (let [state @app-state]
+    (when (and (new-chat? state) (not (summary? state)))
       (set-scope! app-state (fresh-scope state)))))
 
 (defn hold-conversation-context!

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { getAuthToken, repl, sql } = require('../dev/test_helpers.js');
+const { getAuthToken, repl, setIn, sql } = require('../dev/test_helpers.js');
 
 // Closing a modal (tasting note, chat, stats, image zoom) and "Back to List"
 // go Back when the app put the entry there, and otherwise stay in the app:
@@ -90,6 +90,25 @@ test('a tasting note opened in the app closes with Back, and Forward reopens it'
     await page.goForward();
     await expect(notesBox(page)).toBeVisible();
   });
+
+test('on a phone, a new chat about the list opens on its filters', async ({ page }) => {
+  await page.setViewportSize({ width: 411, height: 817 });
+  await load(page, '/?chat=1');
+  const filters = page.locator('#chat-filters');
+  const send = page.locator('.MuiDialogContent-root button').last();
+  // Past the delayed scroll that opens a conversation at its last message
+  await page.waitForTimeout(1000);
+  await expect(filters).toBeInViewport({ ratio: 1 });
+  await expect(send).toBeInViewport({ ratio: 1 });
+
+  await setIn(page, ['chat', 'messages'],
+    [{ id: 1, text: 'hello', 'is-user': true }]);
+  await page.locator('.MuiDialogContent-root')
+    .evaluate(el => el.scrollTo(0, el.scrollHeight));
+  await expect(filters).not.toBeInViewport({ ratio: 1 });
+  await page.getByLabel('New chat').click();
+  await expect(filters).toBeInViewport({ ratio: 1 });
+});
 
 test('the chat opened by URL closes in place', async ({ page }) => {
   await load(page, '/?chat=1');

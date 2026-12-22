@@ -278,6 +278,9 @@
       :reagent-render
       (fn []
         (let [current-messages @messages-atom
+              new-chat? (and (empty? current-messages)
+                             (nil? @(r/cursor app-state
+                                              [:chat :active-conversation-id])))
               search-term @(r/cursor app-state [:chat :local-search-term])
               prefix-match-counts
               (if (seq search-term)
@@ -303,7 +306,9 @@
                             (swap! app-state assoc-in
                               [:chat :saved-scroll-pos]
                               (.. e -target -scrollTop))))
-             :sx {:height "360px"
+             ;; Short while there is nothing to read, so the filters, the
+             ;; message box and the send button fit on a phone together
+             :sx {:height (if new-chat? "88px" "360px")
                   :overflow-y "auto"
                   :p 2
                   :background-color "background.default"
