@@ -285,7 +285,7 @@ test('chat message box', async ({ page }) => {
 
 test('wine list search', async ({ page }) => {
   await open(page, '/');
-  const search = page.getByPlaceholder('Search…');
+  const search = page.getByLabel('Search wines');
   const cards = page.locator('[aria-label="Select wine"]');
   await search.click();
   await page.keyboard.type(`${TAG} Beta`, { delay: 30 });

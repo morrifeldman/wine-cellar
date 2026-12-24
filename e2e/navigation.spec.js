@@ -116,7 +116,7 @@ test('the chat opened by URL closes in place', async ({ page }) => {
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   expect(path(page)).toBe('/');
-  await expect(page.getByPlaceholder('Search…')).toBeVisible();
+  await expect(page.getByLabel('Search wines')).toBeVisible();
 });
 
 test('stats opened by URL close in place', async ({ page }) => {
@@ -130,17 +130,17 @@ test('stats opened by URL close in place', async ({ page }) => {
 test('Back to List from a wine opened by URL goes to the list', async ({ page }) => {
   await load(page, `/wine/${wineId}`);
   await page.getByRole('button', { name: 'Back to List' }).click();
-  await expect(page.getByPlaceholder('Search…')).toBeVisible();
+  await expect(page.getByLabel('Search wines')).toBeVisible();
   expect(path(page)).toBe('/');
 });
 
 test('Back to List from a wine opened in the app goes Back', async ({ page }) => {
   await load(page, '/');
-  await page.getByPlaceholder('Search…').fill(TAG);
+  await page.getByLabel('Search wines').fill(TAG);
   await page.getByText(TAG, { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back to List' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to List' }).click();
-  await expect(page.getByPlaceholder('Search…')).toBeVisible();
+  await expect(page.getByLabel('Search wines')).toBeVisible();
   // Back, not a new entry: Forward returns to the wine
   await page.goForward();
   await expect(page.getByRole('button', { name: 'Back to List' })).toBeVisible();

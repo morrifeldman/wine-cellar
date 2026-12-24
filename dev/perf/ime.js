@@ -83,7 +83,7 @@ const fields = {
   },
   'wine list search': async page => {
     await open(page, '/');
-    const f = page.getByPlaceholder('Search…'); await f.click(); return f;
+    const f = page.getByLabel('Search wines'); await f.click(); return f;
   },
 };
 

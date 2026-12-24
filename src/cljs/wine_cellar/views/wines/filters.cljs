@@ -25,10 +25,11 @@
     [reagent-mui.icons.history :refer [history]]
     [reagent-mui.icons.move-up :refer [move-up]]
     [reagent-mui.icons.restart-alt :refer [restart-alt]]
-    [reagent-mui.icons.wine-bar :refer [wine-bar]]
     [reagent-mui.material.checkbox :refer [checkbox]]
     [reagent-mui.material.form-control-label :refer [form-control-label]]
     [reagent-mui.material.form-group :refer [form-group]]
+    [reagent-mui.material.input-adornment :refer [input-adornment]]
+    [reagent-mui.icons.search :refer [search] :rename {search search-icon}]
     [reagent-mui.icons.sort :refer [sort] :rename {sort sort-icon}]
     [reagent-mui.material.popover :refer [popover]]
     [reagent-mui.material.list-item-text :refer [list-item-text]]
@@ -73,8 +74,10 @@
    typing pauses: each change to the search re-filters and re-renders the
    whole list, which on a phone takes longer than the gap between keystrokes.
    Until then the field shows the draft; after, the search itself, so a search
-   set from elsewhere (Clear Filters, the chat) shows up in the field."
-  [app-state]
+   set from elsewhere (Clear Filters, the chat) shows up in the field.
+   The box also carries the wine count: all of them in the placeholder, and
+   how many match at its right end while the list is narrowed."
+  [app-state & [{:keys [visible total]}]]
   (r/with-let
    [draft (r/atom nil) pending (atom nil) commit!
     (fn []
@@ -86,14 +89,26 @@
    [text-field
     {:fullWidth true
      :variant "outlined"
-     :size "small"
-     :placeholder "Search…"
-     :inputProps {:autoCapitalize "none" :autoCorrect "off" :spellCheck false}
+     :placeholder (if total (str "Search " (fmt-n total) " wines…") "Search…")
+     :inputProps {:autoCapitalize "none"
+                  :autoCorrect "off"
+                  :spellCheck false
+                  :aria-label "Search wines"}
+     :InputProps {:startAdornment (r/as-element
+                                   [input-adornment {:position "start"}
+                                    [search-icon {:color "primary"}]])
+                  :endAdornment
+                  (when (and total (not= visible total))
+                    (r/as-element [input-adornment {:position "end"}
+                                   (str (fmt-n visible) " / " (fmt-n total))]))}
      :value (or @draft @(r/cursor app-state [:filters :search]) "")
-     :sx {"& .MuiOutlinedInput-root"
-          {"& fieldset" {:borderColor "divider" :opacity 0.8}
-           "&:hover fieldset" {:borderColor "text.secondary" :opacity 1}
-           "&.Mui-focused fieldset" {:borderColor "primary.main" :opacity 1}}}
+     :sx {"& .MuiOutlinedInput-root" {:height 52
+                                      :borderRadius "26px"
+                                      :fontSize "1.15rem"
+                                      :backgroundColor "rgba(0,0,0,0.28)"
+                                      "& fieldset, &:hover fieldset"
+                                      {:borderColor "primary.main"}}
+          "& input::placeholder" {:color "primary.main" :opacity 1}}
      :on-change (fn [e]
                   (reset! draft (.. e -target -value))
                   (some-> @pending
@@ -149,66 +164,6 @@
        [menu-item {:value ""} "All Regions"]
        (for [region (regions-for-country classifications (:country filters))]
          ^{:key region} [menu-item {:value region} region])]]]))
-
-(defn style-selector
-  [app-state & [{:keys [sx] :as opts}]]
-  (let [filters (filter-values app-state [:style :styles])
-        selected-styles (let [raw (:styles filters)
-                              legacy (:style filters)]
-                          (cond (sequential? raw) (vec raw)
-                                (some? legacy) [(str legacy)]
-                                :else []))
-        selected-set (set selected-styles)
-        normalize-selection (fn [value]
-                              (let [converted (cond (js/Array.isArray value)
-                                                    (js->clj value)
-                                                    (sequential? value) value
-                                                    (nil? value) []
-                                                    :else value)]
-                                (cond (vector? converted) converted
-                                      (sequential? converted) (vec converted)
-                                      (nil? converted) []
-                                      :else [(str converted)])))
-        clear-marker? (fn [value]
-                        (or (= value "__clear__") (= value {"__clear__" true})))
-        select-id "style-filter-select"]
-    [form-control
-     {:variant "outlined"
-      :size "small"
-      :sx (merge {:mt 0 :minWidth 120} sx)
-      :fullWidth (:fullWidth opts)}
-     [select
-      {:multiple true
-       :displayEmpty true
-       :id select-id
-       :value (clj->js selected-styles)
-       :renderValue
-       (fn [selected]
-         (let [values (normalize-selection selected)
-               cleaned (->> values
-                            (remove clear-marker?)
-                            (into []))]
-           (if (seq cleaned) (str/join ", " cleaned) "All Styles")))
-       :sx {"& .MuiSelect-icon" {:color "text.secondary"}}
-       :onChange (fn [event]
-                   (let [raw (.. event -target -value)
-                         values (normalize-selection raw)
-                         cleaned (if (some clear-marker? values)
-                                   []
-                                   (->> values
-                                        (remove clear-marker?)
-                                        (into [])))]
-                     (swap! app-state assoc-in
-                       [:filters :styles]
-                       (if (seq cleaned) cleaned []))))}
-      [menu-item {:value "__clear__"}
-       [typography {:variant "body2" :sx {:fontStyle "italic"}} "All Styles"]]
-      (for [style common/wine-styles]
-        ^{:key style}
-        [menu-item {:value style}
-         [checkbox
-          {:checked (contains? selected-set style) :size "small" :sx {:mr 1}}]
-         [list-item-text {:primary style}]])]]))
 
 (defn variety-filter
   [app-state]
@@ -391,128 +346,70 @@
                   :sort app-state-core/default-sort)}
      [restart-alt {:fontSize "small"}]]]])
 
-(defn filter-header
-  ([app-state count-info] (filter-header app-state count-info nil))
-  ([app-state count-info {:keys [compact?]}]
-   (let [state (app-state-core/slice app-state
-                                     [:show-out-of-stock? :selected-wine-ids
-                                      :show-selected-wines? :show-filters?
-                                      :filters :wines])
-         gap (if compact? 0.4 0.75)
-         button-gap (if compact? 0.5 {:xs 0.5 :md 1})
-         button-color (if (:show-out-of-stock? state) "secondary" "primary")
-         selected-count (count (or (:selected-wine-ids state) #{}))
-         show-selected? (and (:show-selected-wines? state)
-                             (pos? selected-count))
-         expand-btn [icon-button
-                     {:onClick #(swap! app-state update :show-filters? not)
-                      :size "small"
-                      :sx {:color "text.secondary" :p 0.5 :alignSelf "center"}}
-                     (if (:show-filters? state) [expand-less] [expand-more])]
-         history-btn [box {:sx {:alignSelf "center" :display "flex"}}
-                      [tooltip
-                       {:title (if (:show-out-of-stock? state)
-                                 "Show In Cellar Only"
-                                 "Show All History")}
-                       [icon-button
-                        {:size "small"
-                         :color button-color
-                         :onClick
-                         #(swap! app-state update :show-out-of-stock? not)}
-                        [history {:fontSize "small"}]]]]
-         out? (get-in state [:filters :out-of-cellar?])
-         ;; Nothing to show while every bottle is in the cellar, but kept
-         ;; while on: drinking the last one out mustn't strand the filter.
-         out-btn
-         (when (or out? (some #(pos? (common/out-count %)) (:wines state)))
-           [box {:sx {:alignSelf "center" :display "flex"}}
-            [tooltip
-             {:title (if out? "Show All Wines" "Show Out of Cellar Only")}
-             [icon-button
-              {:size "small"
-               :color (if out? "secondary" "primary")
-               :onClick
-               #(swap! app-state update-in [:filters :out-of-cellar?] not)}
-              [move-up {:fontSize "small"}]]]])
-         clear-btn [clear-filters-btn app-state]
-         checked-shown (count (filter (comp (or (:selected-wine-ids state) #{})
-                                            :id)
-                                      (filtered-sorted-wines app-state)))
-         selection-buttons
-         (when (pos? selected-count)
-           [[chip
-             {:label (if (< checked-shown selected-count)
-                       (str checked-shown " of " selected-count " selected")
-                       (str selected-count " selected"))
-              :size "small"
-              :variant "outlined"
-              :color "secondary"
-              :onDelete #(app-state-core/clear-selected-wines! app-state)}]
-            ;; Only a report's "show these wines" link narrows the list
-            ;; to the checked wines; this is the way back out.
-            (when show-selected?
-              [button
-               {:size "small"
-                :color "secondary"
-                :onClick #(nav/show-only-selected! false)} "Show all"])])]
-     (if compact?
-       [box {:sx {:display "flex" :flexDirection "column" :gap gap :mb 0.75}}
+(defn- list-toggle
+  "An icon that switches the list between two views, tinted while it's on."
+  [{:keys [on? title on-click]} icon]
+  [tooltip {:title title}
+   [icon-button
+    {:size "small" :color (if on? "secondary" "primary") :onClick on-click}
+    icon]])
+
+(defn- filter-actions
+  "The icons beside the sort controls: history, out of cellar, clear, expand."
+  [app-state]
+  (let [state (app-state-core/slice app-state
+                                    [:show-out-of-stock? :show-filters? :wines])
+        history? (:show-out-of-stock? state)
+        out? @(r/cursor app-state [:filters :out-of-cellar?])]
+    [box {:sx {:ml "auto" :display "flex" :alignItems "center" :gap 0.5}}
+     [list-toggle
+      {:on? history?
+       :title (if history? "Show In Cellar Only" "Show All History")
+       :on-click #(swap! app-state update :show-out-of-stock? not)}
+      [history {:fontSize "small"}]]
+     ;; Nothing to show while every bottle is in the cellar, but kept
+     ;; while on: drinking the last one out mustn't strand the filter.
+     (when (or out? (some #(pos? (common/out-count %)) (:wines state)))
+       [list-toggle
+        {:on? out?
+         :title (if out? "Show All Wines" "Show Out of Cellar Only")
+         :on-click #(swap! app-state update-in [:filters :out-of-cellar?] not)}
+        [move-up {:fontSize "small"}]]) [clear-filters-btn app-state]
+     [icon-button
+      {:onClick #(swap! app-state update :show-filters? not)
+       :size "small"
+       :aria-label (if (:show-filters? state) "Hide filters" "Show filters")
+       :sx {:color "text.secondary" :p 0.5}}
+      (if (:show-filters? state) [expand-less] [expand-more])]]))
+
+(defn- selection-row
+  "How many wines are checked, while any are."
+  [app-state]
+  (let [state (app-state-core/slice app-state
+                                    [:selected-wine-ids :show-selected-wines?
+                                     :show-out-of-stock? :filters :wines])
+        selected-ids (or (:selected-wine-ids state) #{})
+        selected-count (count selected-ids)]
+    (when (pos? selected-count)
+      (let [checked-shown (count (filter (comp selected-ids :id)
+                                         (filtered-sorted-wines app-state)))]
         [box
-         {:sx {:display "flex"
-               :justifyContent "space-between"
-               :alignItems "center"
-               :flexWrap "wrap"
-               :gap 1}}
-         [box {:sx {:display "flex" :alignItems "center" :gap gap}} expand-btn]
-         [style-selector app-state {:sx {:width 140}}]]
-        (when (:show-filters? state)
-          [box {:sx {:display "flex" :flexDirection "column" :gap 0.75 :mt 0.5}}
-           [box
-            {:sx {:display "flex"
-                  :gap button-gap
-                  :flexWrap "wrap"
-                  :alignItems "center"}} history-btn out-btn clear-btn]
-           (when (seq selection-buttons)
-             (into [box
-                    {:sx {:display "flex"
-                          :gap button-gap
-                          :flexWrap "wrap"
-                          :alignItems "center"}}]
-                   selection-buttons))])]
-       [box {:sx {:display "flex" :flexDirection "column" :gap 0.5}}
-        [box
-         {:sx {:display "flex" :alignItems "center" :gap 0.75 :flexWrap "wrap"}}
-         [box {:sx {:flex 1 :minWidth {:xs 80 :sm 160}}}
-          [search-field app-state]] history-btn out-btn
-         (when count-info
-           (let [{:keys [visible total]} count-info
-                 same? (= visible total)
-                 tip (if same?
-                       (str (fmt-n total) " wines")
-                       (str (fmt-n visible) " of " (fmt-n total) " wines"))]
-             [tooltip {:title tip}
-              [box
-               {:sx {:ml "auto"
-                     :display "flex"
-                     :alignItems "center"
-                     :gap 0.5
-                     :cursor "default"}}
-               [typography
-                {:variant "body2"
-                 :color "text.secondary"
-                 :component "span"
-                 :sx {:whiteSpace "nowrap"}}
-                (if same?
-                  (fmt-n total)
-                  (str (fmt-n visible) " / " (fmt-n total)))]
-               [wine-bar {:fontSize "small" :sx {:color "text.secondary"}}]]]))
-         expand-btn]
-        (when (seq selection-buttons)
-          (into
-           [box
-            {:sx
-             {:display "flex" :gap 0.75 :flexWrap "wrap" :alignItems "center"}}]
-           selection-buttons))]))))
+         {:sx {:display "flex" :gap 0.75 :flexWrap "wrap" :alignItems "center"}}
+         [chip
+          {:label (if (< checked-shown selected-count)
+                    (str checked-shown " of " selected-count " selected")
+                    (str selected-count " selected"))
+           :size "small"
+           :variant "outlined"
+           :color "secondary"
+           :onDelete #(app-state-core/clear-selected-wines! app-state)}]
+         ;; Only a report's "show these wines" link narrows the list
+         ;; to the checked wines; this is the way back out.
+         (when (:show-selected-wines? state)
+           [button
+            {:size "small"
+             :color "secondary"
+             :onClick #(nav/show-only-selected! false)} "Show all"])]))))
 
 (defn- filter-controls-grid
   [app-state classifications spacing]
@@ -521,59 +418,6 @@
    [region-filter app-state classifications] [variety-filter app-state]
    [price-range-filter app-state] [tasting-window-filter app-state]
    [verification-filter app-state] [column-filter app-state]])
-
-(defn- sort-controls-row
-  [app-state _count-info {:keys [compact?]}]
-  (let [gap (if compact? 1.5 2)]
-    [box {:sx {:display "flex" :alignItems "center" :gap gap :flexWrap "wrap"}}
-     [form-control
-      {:variant "outlined"
-       :size "small"
-       :sx {:flex 1
-            :minWidth (if compact? 160 {:xs 100 :sm 180})
-            :maxWidth {:xs 220 :sm 320}}}
-      [select
-       {:value (let [sort-state @(r/cursor app-state [:sort])
-                     current-field (:field sort-state)]
-                 (if current-field (name current-field) "producer"))
-        :size "small"
-        :sx {"& .MuiSelect-icon" {:color "text.secondary"}}
-        :onChange #(swap! app-state update
-                     :sort
-                     pick-sort-field
-                     (keyword (.. % -target -value)))}
-       [menu-item {:value "location"} "Location"]
-       [menu-item {:value "producer"} "Producer"]
-       [menu-item {:value "name"} "Name"]
-       [menu-item {:value "vintage"} "Vintage"]
-       [menu-item {:value "region"} "Region"]
-       [menu-item {:value "latest_internal_rating"} "Internal Rating"]
-       [menu-item {:value "average_external_rating"} "External Rating"]
-       [menu-item {:value "quantity"} "Quantity"]
-       [menu-item {:value "price"} "Price"]
-       [menu-item {:value "alcohol_percentage"} "Alcohol Percentage"]
-       [menu-item {:value "drink_from_year"} "Drinking Window Open"]
-       [menu-item {:value "drink_until_year"} "Drinking Window Close"]
-       [menu-item {:value "created_at"} "Date Added"]
-       [menu-item {:value "updated_at"} "Last Updated"]
-       [menu-item {:value "last_activity_at"} "Recent Activity"]]]
-     (let [current-direction @(r/cursor app-state [:sort :direction])]
-       [box {:sx {:alignSelf "center" :display "flex"}}
-        [tooltip
-         {:title (if (= current-direction :asc) "Ascending" "Descending")}
-         [icon-button
-          {:size "small"
-           :onClick #(swap! app-state update-in
-                       [:sort :direction]
-                       (fn [dir] (if (= :asc dir) :desc :asc)))
-           :sx {:color "text.secondary"}}
-          [sort-icon
-           {:fontSize "small"
-            :sx (when (= current-direction :desc)
-                  {:transform "scaleY(-1)"})}]]]])
-     (when-not compact?
-       [box {:sx {:ml {:sm "auto"}}}
-        [style-selector app-state {:sx {:width {:xs 100 :sm 130}}}]])]))
 
 (def ^:private chip-btn-sx
   {:display "flex"
@@ -682,30 +526,11 @@
      [paper
       {:elevation 1
        :sx (merge {:p {:xs 2 :md 3} :mb 3 :borderRadius 2} paper-sx)}
-      [box {:sx {:display "flex" :flexDirection "column" :gap 1}}
-       [filter-header app-state count-info]
-       [box {:sx {:display "flex" :alignItems "center" :gap 0.5}}
-        [sort-filter-chip app-state]
-        [box {:sx {:ml "auto"}} [clear-filters-btn app-state]]]]
+      [box {:sx {:display "flex" :flexDirection "column" :gap 1.5}}
+       [search-field app-state count-info] [selection-row app-state]
+       [box
+        {:sx {:display "flex" :alignItems "center" :gap 0.5 :flexWrap "wrap"}}
+        [sort-filter-chip app-state] [filter-actions app-state]]]
       [collapse {:in @(r/cursor app-state [:show-filters?]) :timeout "auto"}
        [box {:sx {:pt 1.5}}
         [filter-controls-grid app-state classifications 2]]]])))
-
-(defn compact-filter-bar
-  ([app-state] (compact-filter-bar app-state nil))
-  ([app-state count-info]
-   (let [classifications @(r/cursor app-state [:classifications])]
-     [box
-      {:sx {:px 1.5
-            :py 1
-            :mb 1.25
-            :border "1px solid"
-            :borderColor "divider"
-            :borderRadius 2
-            :backgroundColor "background.default"}}
-      [filter-header app-state count-info {:compact? true}]
-      [collapse {:in @(r/cursor app-state [:show-filters?]) :timeout "auto"}
-       [box {:sx {:display "flex" :flexDirection "column" :gap 1}}
-        [box {:sx {:mt 1}} [search-field app-state]]
-        [filter-controls-grid app-state classifications 2]
-        (sort-controls-row app-state nil {:compact? true})]]])))
