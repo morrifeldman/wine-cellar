@@ -135,8 +135,7 @@
   [app-state wine]
   (r/with-let
    [modal-open? (r/atom false) anchor-el (r/atom nil)]
-   (let [wine-id (:id wine)
-         qty (:quantity wine)
+   (let [qty (:quantity wine)
          bottle-open? (boolean (:open_bottle_opened_at wine))]
      [detail-section {:icon inventory :label "Cellar"}
       [box {:sx {:display "flex" :alignItems "center" :gap 1}}
@@ -158,7 +157,7 @@
            :onClick
            (fn [e] (.stopPropagation e) (reset! anchor-el (.-currentTarget e)))}
           [wine-bar {:fontSize "small" :color "primary"}]]]]
-       [bottle-menu app-state wine-id qty anchor-el (bottle-options wine)]]
+       [bottle-menu app-state wine anchor-el (bottle-options wine)]]
       (when bottle-open? [open-bottle-level wine]) [out-line app-state wine]
       (when @modal-open? [cellar-edit-modal app-state wine modal-open?])])))
 

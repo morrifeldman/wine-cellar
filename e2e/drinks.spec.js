@@ -70,7 +70,19 @@ test('drinks, pours, finishes and gifts are dated in their dialogs', async ({ pa
 
   // and for a bottle already out of the cellar
   await pick('Take out of cellar');
+  await dialog.getByLabel('Bottles').fill('3');
+  await expect(dialog.getByRole('button', { name: 'Take out' })).toBeDisabled();
+  await dialog.getByLabel('Bottles').fill('2');
+  expect(await save('Take out')).toEqual({ adjustment: 2 });
+  await expect(page.getByText('2 out of the cellar')).toBeVisible();
   await page.getByRole('button', { name: 'Drink', exact: true }).click();
   await dialog.getByRole('button', { name: 'Yesterday' }).click();
   expect((await save('Drink')).occurred_at).toBe(iso(1));
+
+  // with one bottle in the cellar there is no number to ask for
+  await page.getByRole('button', { name: 'Back to cellar' }).click();
+  await expect(page.getByText('out of the cellar')).toBeHidden();
+  await pick('Take out of cellar');
+  await expect(page.getByText('1 out of the cellar')).toBeVisible();
+  await expect(dialog).toBeHidden();
 });

@@ -182,6 +182,33 @@
        (api/finish-open-bottle app-state wine-id (drink-details @date @notes))
        (on-close))} [day-field date] [drink-notes-field notes]]))
 
+(defn- bottles-field
+  "How many bottles, out of `available`. Takes an atom holding a string."
+  [bottles available]
+  [text-field
+   {:value @bottles
+    :type "number"
+    :label "Bottles"
+    :fullWidth true
+    :helperText (str "Up to " available " available")
+    :InputProps {:inputProps {:step "1" :min "1" :max available}}
+    :onChange (fn [e] (reset! bottles (.. e -target -value)))}])
+
+(defn- take-out-dialog
+  "Takes one or more of the cellar's sealed bottles out of it."
+  [app-state wine-id available on-close]
+  (r/with-let [bottles (r/atom "1")]
+              (let [n (js/parseInt @bottles 10)]
+                [form-dialog
+                 {:open? true
+                  :title "Take Out of Cellar"
+                  :on-close on-close
+                  :save-label "Take out"
+                  :save-disabled? (not (<= 1 n available))
+                  :on-save (fn []
+                             (api/take-out-of-cellar app-state wine-id n)
+                             (on-close))} [bottles-field bottles available]])))
+
 (defn drink-dialog
   "Records drinking one or more bottles (e.g. at a party)."
   [app-state wine-id quantity on-close]
@@ -202,15 +229,7 @@
                      (- n)
                      (assoc (drink-details @date @notes) :reason "drunk"))
                     (on-close))))} [day-field date]
-    [text-field
-     {:value @bottles
-      :type "number"
-      :label "Bottles"
-      :fullWidth true
-      :helperText (str "Up to " quantity " available")
-      :InputProps {:inputProps {:step "1" :min "1" :max quantity}}
-      :onChange (fn [e] (reset! bottles (.. e -target -value)))}]
-    [drink-notes-field notes]]))
+    [bottles-field bottles quantity] [drink-notes-field notes]]))
 
 (defn- gift-dialog
   [app-state wine-id on-close]
@@ -249,7 +268,7 @@
     (pos? (common/out-count wine)) (conj :put-back)))
 
 (defn- minus-menu
-  [app-state wine-id anchor-el options open-dialog!]
+  [app-state {wine-id :id :as wine} anchor-el options open-dialog!]
   [menu
    {:anchorEl @anchor-el
     :open (boolean @anchor-el)
@@ -271,7 +290,9 @@
      [menu-item
       {:onClick (fn []
                   (reset! anchor-el nil)
-                  (api/take-out-of-cellar app-state wine-id 1))}
+                  (if (< 1 (common/cellar-count wine))
+                    (open-dialog! :take-out)
+                    (api/take-out-of-cellar app-state wine-id 1)))}
       [list-item-icon [move-up {:fontSize "small" :color "primary"}]]
       "Take out of cellar"])
    (when (:put-back options)
@@ -303,15 +324,17 @@
 
 (defn bottle-menu
   "The menu of things to do with a bottle, and the dialog each opens."
-  [_app-state _wine-id _quantity _anchor-el _options]
+  [_app-state _wine _anchor-el _options]
   (let [dialog (r/atom nil)
         close! #(reset! dialog nil)]
-    (fn [app-state wine-id quantity anchor-el options]
-      [:<> [minus-menu app-state wine-id anchor-el options #(reset! dialog %)]
+    (fn [app-state {wine-id :id :keys [quantity] :as wine} anchor-el options]
+      [:<> [minus-menu app-state wine anchor-el options #(reset! dialog %)]
        (case @dialog
          :drink [drink-dialog app-state wine-id quantity close!]
          :coravin-pour [coravin-pour-dialog app-state wine-id close!]
          :finish-open [finish-bottle-dialog app-state wine-id close!]
+         :take-out [take-out-dialog app-state wine-id (common/cellar-count wine)
+                    close!]
          :gift [gift-dialog app-state wine-id close!]
          nil)])))
 
@@ -373,58 +396,52 @@
 
 ;; Quantity control component
 (defn quantity-control
-  ([app-state wine-id quantity]
-   [quantity-control app-state wine-id quantity (str quantity) nil nil])
-  ([app-state wine-id quantity display-text]
-   [quantity-control app-state wine-id quantity display-text nil nil])
-  ([app-state wine-id quantity display-text original-quantity]
-   [quantity-control app-state wine-id quantity display-text original-quantity
-    nil])
-  ([app-state wine-id quantity display-text original-quantity opts]
-   (let [mode (:mode opts :detail) ;; :card or :detail
-         show-plus? (not= mode :card)
-         minus-options (cond-> (bottle-options (:wine opts))
-                         (not= mode :card) (conj :broken :correction))
-         minus-icon (:minus-icon opts [arrow-drop-down {:fontSize "small"}])]
-     (r/with-let
-      [anchor-el-add (r/atom nil) anchor-el-sub (r/atom nil) restock-open?
-       (r/atom false)]
-      [box {:display "flex" :alignItems "center"}
-       [box
-        {:component "span"
-         :sx {:fontSize "1rem" :mx 1 :minWidth "1.5rem" :textAlign "center"}}
-        display-text]
-       [box {:display "flex" :flexDirection "column" :ml 0.5}
-        ;; Increment Button
-        (when show-plus?
-          [button
-           {:variant "text"
-            :size "small"
-            :sx {:minWidth 0 :p 0 :lineHeight 0.8}
-            :disabled (and original-quantity (>= quantity original-quantity))
-            :onClick (fn [e]
-                       (if (and original-quantity
-                                (>= quantity original-quantity))
-                         (js/alert (str "Cannot exceed original quantity ("
-                                        original-quantity
-                                        ")"))
-                         (reset! anchor-el-add (.-currentTarget e))))}
-           [arrow-drop-up {:fontSize "small"}]])
-        ;; Decrement Button
-        [button
-         {:variant "text"
-          :size "small"
-          :sx {:minWidth 0 :p 0 :lineHeight 0.8}
-          :disabled (= quantity 0)
-          :onClick (fn [e] (reset! anchor-el-sub (.-currentTarget e)))}
-         minus-icon]
-        (when show-plus?
-          [plus-menu app-state wine-id anchor-el-add
-           #(reset! restock-open? true)])
-        [bottle-menu app-state wine-id quantity anchor-el-sub minus-options]
-        (when @restock-open?
-          [restock-dialog app-state wine-id restock-open?
-           #(reset! restock-open? false)])]]))))
+  "The bottle count with its menus. opts needs :wine; :mode :card leaves out
+   the restocking side."
+  [app-state wine-id quantity display-text original-quantity opts]
+  (let [mode (:mode opts :detail) ;; :card or :detail
+        show-plus? (not= mode :card)
+        minus-options (cond-> (bottle-options (:wine opts))
+                        (not= mode :card) (conj :broken :correction))
+        minus-icon (:minus-icon opts [arrow-drop-down {:fontSize "small"}])]
+    (r/with-let
+     [anchor-el-add (r/atom nil) anchor-el-sub (r/atom nil) restock-open?
+      (r/atom false)]
+     [box {:display "flex" :alignItems "center"}
+      [box
+       {:component "span"
+        :sx {:fontSize "1rem" :mx 1 :minWidth "1.5rem" :textAlign "center"}}
+       display-text]
+      [box {:display "flex" :flexDirection "column" :ml 0.5}
+       ;; Increment Button
+       (when show-plus?
+         [button
+          {:variant "text"
+           :size "small"
+           :sx {:minWidth 0 :p 0 :lineHeight 0.8}
+           :disabled (and original-quantity (>= quantity original-quantity))
+           :onClick
+           (fn [e]
+             (if (and original-quantity (>= quantity original-quantity))
+               (js/alert
+                (str "Cannot exceed original quantity (" original-quantity ")"))
+               (reset! anchor-el-add (.-currentTarget e))))}
+          [arrow-drop-up {:fontSize "small"}]])
+       ;; Decrement Button
+       [button
+        {:variant "text"
+         :size "small"
+         :sx {:minWidth 0 :p 0 :lineHeight 0.8}
+         :disabled (= quantity 0)
+         :onClick (fn [e] (reset! anchor-el-sub (.-currentTarget e)))}
+        minus-icon]
+       (when show-plus?
+         [plus-menu app-state wine-id anchor-el-add
+          #(reset! restock-open? true)])
+       [bottle-menu app-state (:wine opts) anchor-el-sub minus-options]
+       (when @restock-open?
+         [restock-dialog app-state wine-id restock-open?
+          #(reset! restock-open? false)])]])))
 
 (defn editable-field-wrapper
   "A generic wrapper for making any field editable.
