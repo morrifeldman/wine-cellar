@@ -21,8 +21,8 @@
             [wine-cellar.common :as common]
             [wine-cellar.utils.formatting :refer [format-date-iso]]
             [wine-cellar.views.components :refer
-             [date-input detail-section drink-dialog bottle-menu bottle-options
-              quantity-control]]))
+             [date-input detail-section drink-dialog put-back! put-back-dialog
+              bottle-menu bottle-options quantity-control]]))
 
 (defn- cellar-summary
   [wine]
@@ -53,7 +53,7 @@
 (defn- out-line
   "Bottles out of the cellar but not drunk: drink one or put it back."
   [app-state wine]
-  (r/with-let [drinking? (r/atom false)]
+  (r/with-let [drinking? (r/atom false) putting-back? (r/atom false)]
               (let [n (common/out-count wine)]
                 [:<>
                  (when (pos? n)
@@ -73,12 +73,16 @@
                     [button
                      {:size "small"
                       :color "inherit"
-                      :onClick
-                      #(api/take-out-of-cellar app-state (:id wine) -1)}
+                      :onClick #(put-back! app-state
+                                           wine
+                                           (fn [] (reset! putting-back? true)))}
                      "Back to cellar"]])
                  (when @drinking?
                    [drink-dialog app-state (:id wine) (:quantity wine)
-                    #(reset! drinking? false)])])))
+                    #(reset! drinking? false)])
+                 (when @putting-back?
+                   [put-back-dialog app-state (:id wine) n
+                    #(reset! putting-back? false)])])))
 
 (defn- cellar-edit-modal
   [app-state wine open?]

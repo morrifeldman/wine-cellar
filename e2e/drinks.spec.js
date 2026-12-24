@@ -75,6 +75,25 @@ test('drinks, pours, finishes and gifts are dated in their dialogs', async ({ pa
   await dialog.getByLabel('Bottles').fill('2');
   expect(await save('Take out')).toEqual({ adjustment: 2 });
   await expect(page.getByText('2 out of the cellar')).toBeVisible();
+
+  // both go back, from the page's button and then from the menu
+  const outAgain = async () => {
+    await pick('Take out of cellar');
+    await dialog.getByLabel('Bottles').fill('2');
+    await save('Take out');
+    await expect(page.getByText('2 out of the cellar')).toBeVisible();
+  };
+  await page.getByRole('button', { name: 'Back to cellar' }).click();
+  await dialog.getByLabel('Bottles').fill('3');
+  await expect(dialog.getByRole('button', { name: 'Put back' })).toBeDisabled();
+  await dialog.getByLabel('Bottles').fill('2');
+  expect(await save('Put back')).toEqual({ adjustment: -2 });
+  await expect(page.getByText('out of the cellar')).toBeHidden();
+  await outAgain();
+  await pick('Back to cellar');
+  await dialog.getByLabel('Bottles').fill('2');
+  expect(await save('Put back')).toEqual({ adjustment: -2 });
+  await outAgain();
   await page.getByRole('button', { name: 'Drink', exact: true }).click();
   await dialog.getByRole('button', { name: 'Yesterday' }).click();
   expect((await save('Drink')).occurred_at).toBe(iso(1));

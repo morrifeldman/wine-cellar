@@ -209,6 +209,29 @@
                              (api/take-out-of-cellar app-state wine-id n)
                              (on-close))} [bottles-field bottles available]])))
 
+(defn put-back-dialog
+  "Returns one or more of the bottles taken out of the cellar to it."
+  [app-state wine-id out on-close]
+  (r/with-let [bottles (r/atom "1")]
+              (let [n (js/parseInt @bottles 10)]
+                [form-dialog
+                 {:open? true
+                  :title "Back to Cellar"
+                  :on-close on-close
+                  :save-label "Put back"
+                  :save-disabled? (not (<= 1 n out))
+                  :on-save (fn []
+                             (api/take-out-of-cellar app-state wine-id (- n))
+                             (on-close))} [bottles-field bottles out]])))
+
+(defn put-back!
+  "Returns the wine's one bottle that is out, or asks how many when there are
+   more."
+  [app-state wine ask!]
+  (if (< 1 (common/out-count wine))
+    (ask!)
+    (api/take-out-of-cellar app-state (:id wine) -1)))
+
 (defn drink-dialog
   "Records drinking one or more bottles (e.g. at a party)."
   [app-state wine-id quantity on-close]
@@ -299,7 +322,7 @@
      [menu-item
       {:onClick (fn []
                   (reset! anchor-el nil)
-                  (api/take-out-of-cellar app-state wine-id -1))}
+                  (put-back! app-state wine #(open-dialog! :put-back)))}
       [list-item-icon [inventory-icon {:fontSize "small" :color "primary"}]]
       "Back to cellar"])
    (when (:gift options)
@@ -334,6 +357,8 @@
          :coravin-pour [coravin-pour-dialog app-state wine-id close!]
          :finish-open [finish-bottle-dialog app-state wine-id close!]
          :take-out [take-out-dialog app-state wine-id (common/cellar-count wine)
+                    close!]
+         :put-back [put-back-dialog app-state wine-id (common/out-count wine)
                     close!]
          :gift [gift-dialog app-state wine-id close!]
          nil)])))
