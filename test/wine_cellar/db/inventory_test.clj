@@ -157,10 +157,31 @@
                             #"left in the cellar"
                             (db/take-out-of-cellar id 1))))))
 
+;; [quantity out_quantity]
+(defn- counts [id] ((juxt :quantity :out_quantity) (wine id)))
+
+(deftest a-gift-takes-a-bottle-already-out-first
+  (let [id (new-wine! 3)]
+    (db/take-out-of-cellar id 1)
+    (db/adjust-quantity id -1 {:reason "gift"})
+    (is (= [2 0] (counts id)) "the gift was the bottle out")
+    (db/adjust-quantity id -1 {:reason "gift"})
+    (is (= [1 0] (counts id)) "the next comes from the cellar")))
+
+(deftest broken-and-correction-take-from-the-cellar-first
+  (doseq [reason ["broken" "correction"]]
+    (testing reason
+      (let [id (new-wine! 2)]
+        (db/take-out-of-cellar id 1)
+        (db/adjust-quantity id -1 {:reason reason})
+        (is (= [1 1] (counts id)))
+        (db/adjust-quantity id -1 {:reason reason})
+        (is (= [0 0] (counts id)))))))
+
 (deftest bottles-out-never-exceed-stock
   (let [id (new-wine! 2)]
     (db/take-out-of-cellar id 2)
-    (testing "a gift of the last cellar bottle comes from those taken out"
+    (testing "a gift with none left in the cellar comes from those taken out"
       (db/adjust-quantity id -1 {:reason "gift"})
       (is (= 1 (:out_quantity (wine id)))))
     (testing "opening the only bottle left counts it as no longer out"

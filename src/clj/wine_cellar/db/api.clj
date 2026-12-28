@@ -569,8 +569,8 @@
 
 (defn- clamp-out!
   "Keeps the out-of-cellar count within the sealed bottles left (stock less any open
-   bottle), so a bottle gifted, broken or opened when the cellar has none
-   comes from those taken out. Returns the wine's stock columns."
+   bottle), so a bottle broken, corrected away or opened when the cellar has
+   none left comes from those taken out. Returns the wine's stock columns."
   [tx id]
   (q-one tx
          {:update :wines
@@ -606,6 +606,10 @@
                  :open_bottle_opened_at nil
                  :open_bottle_oz_poured nil})))
 
+(def ^:private out-first-reasons
+  "Reasons whose bottles come from those already out of the cellar first."
+  #{"drunk" "gift"})
+
 (defn adjust-quantity
   "Adds `adjustment` bottles (negative to remove) and logs why. A restock also
    raises original_quantity. Returns the wine's stock columns."
@@ -632,14 +636,14 @@
                   (cond-> {:quantity new-quantity}
                     restock? (assoc :original_quantity
                                     (:original_quantity wine))
-                    ;; A bottle drunk is one already taken out.
-                    (and (= reason "drunk") (neg? adjustment))
+                    ;; A bottle drunk or gifted is one already taken out.
+                    (and (out-first-reasons reason) (neg? adjustment))
                     (assoc :out_quantity
                            (max 0 (+ (:out_quantity wine 0) adjustment)))))))))
 
 (defn take-out-of-cellar
   "Takes `n` sealed bottles out of the cellar (negative `n` puts
-   them back). They stay in stock until drunk. Returns the wine's stock
+   them back). They stay in stock until drunk or gifted. Returns the wine's stock
    columns."
   [id n]
   (jdbc/with-transaction
