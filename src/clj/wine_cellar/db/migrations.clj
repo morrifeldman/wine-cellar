@@ -156,11 +156,17 @@
       "END IF; END IF; END $$; "
       "UPDATE inventory_history SET reason = 'taken_out' WHERE reason = 'to_fridge'; "
       "UPDATE inventory_history SET reason = 'put_back' WHERE reason = 'from_fridge';"]}}
+   ;; How many of a drink's or gift's bottles were already out of the
+   ;; cellar, so undoing it can put them back out. NULL on older rows.
+   {:id "0022-history-out-change"
+    :sql
+    {:raw
+     ["ALTER TABLE inventory_history ADD COLUMN IF NOT EXISTS out_change integer;"]}}
    ;; Which history rows used up the open Coravin bottle. A drink of a
    ;; sealed bottle looks the same otherwise, so old rows are a best guess:
    ;; the notes the app writes on finishing, or the first drink after a
    ;; pour, unless the bottle open now was opened before it.
-   {:id "0022-history-finished-open-bottle"
+   {:id "0023-history-finished-open-bottle"
     :sql
     {:raw
      ["ALTER TABLE inventory_history ADD COLUMN IF NOT EXISTS finished_open_bottle boolean NOT NULL DEFAULT false; "
