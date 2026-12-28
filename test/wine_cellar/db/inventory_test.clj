@@ -1,6 +1,10 @@
 (ns wine-cellar.db.inventory-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
+            [honey.sql :as sql]
+            [next.jdbc :as jdbc]
             [wine-cellar.db.api :as db]
+            [wine-cellar.db.connection :refer [ds q-one]]
+            [wine-cellar.db.migrations :as migrations]
             [wine-cellar.test-support :as ts]))
 
 (use-fixtures :once ts/with-system)
@@ -179,3 +183,134 @@
     (testing "the list carries it too"
       (is (some #(and (= id (:id %)) (:last_activity_at %))
                 (db/get-wines-for-list))))))
+
+(defn- open-oz
+  "Ounces poured from the wine's open bottle, or nil when none is open."
+  [w]
+  (when (:open_bottle_opened_at w) (double (:open_bottle_oz_poured w))))
+
+(def ^:private stock-now (juxt :quantity :out_quantity open-oz))
+
+(deftest opening-takes-a-bottle-already-out
+  (testing "the opened bottle no longer counts as out"
+    (let [id (new-wine! 3)]
+      (db/take-out-of-cellar id 1)
+      (is (= [3 0 5.0] (stock-now (db/coravin-pour id 5))))
+      (testing "and later pours leave the other bottles out alone"
+        (db/take-out-of-cellar id 1)
+        (is (= [3 1 10.0] (stock-now (db/coravin-pour id 5)))))))
+  (testing "a bottle opened and emptied in one pour"
+    (let [id (new-wine! 3)]
+      (db/take-out-of-cellar id 2)
+      (is (= [2 1 nil] (stock-now (db/coravin-pour id 26)))))))
+
+(deftest using-the-last-bottle-closes-it
+  (doseq [reason ["drunk" "gift" "broken"]]
+    (testing reason
+      (let [id (new-wine! 1)]
+        (db/coravin-pour id 5)
+        (is (= [0 0 nil]
+               (stock-now (db/adjust-quantity id -1 {:reason reason}))))
+        (testing "and undoing it brings the bottle back open"
+          (db/delete-inventory-history! (:id (latest-row id)))
+          (is (= [1 0 5.0] (stock-now (wine id))))))))
+  (testing "drinking the open bottle along with the sealed ones"
+    (let [id (new-wine! 3)]
+      (db/coravin-pour id 5)
+      (is (= [0 0 nil]
+             (stock-now (db/adjust-quantity id -3 {:reason "drunk"}))))))
+  (testing "correcting a drink to include the open bottle"
+    (let [id (new-wine! 2)]
+      (db/coravin-pour id 5)
+      (db/adjust-quantity id -1 {:reason "drunk"})
+      (is (= [1 0 5.0] (stock-now (wine id))))
+      (db/update-inventory-history! (:id (latest-row id)) {:change_amount -2})
+      (is (= [0 0 nil] (stock-now (wine id))))))
+  (testing "a restock can't be undone while its only bottle is open"
+    (let [id (new-wine! 0)]
+      (db/adjust-quantity id 1 {:reason "restock"})
+      (let [restock (latest-row id)]
+        (db/coravin-pour id 5)
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                              #"Can't undo"
+                              (db/delete-inventory-history! (:id restock))))
+        (is (= [1 0 5.0] (stock-now (wine id))))))))
+
+(deftest drinking-a-sealed-bottle-leaves-the-open-one-alone
+  (let [id (new-wine! 3)]
+    (db/coravin-pour id 5)
+    (is (= [2 0 5.0] (stock-now (db/adjust-quantity id -1 {:reason "drunk"}))))
+    (is (not (:finished_open_bottle (latest-row id))))
+    (db/coravin-pour id 4)
+    (testing "editing a later pour still counts the earlier ones"
+      (db/update-inventory-history! (:id (latest-row id)) {:oz 3})
+      (is (= [2 0 8.0] (stock-now (wine id)))))
+    (testing "finishing it starts the next bottle from nothing"
+      (db/finish-open-bottle id {})
+      (is (true? (:finished_open_bottle (latest-row id))))
+      (db/coravin-pour id 2)
+      (db/update-inventory-history! (:id (latest-row id)) {:oz 1})
+      (is (= [1 0 1.0] (stock-now (wine id)))))))
+
+(deftest undoing-a-finished-bottle-reopens-it
+  (testing "with its pours and the day it was opened"
+    (let [id (new-wine! 2)]
+      (db/coravin-pour id 26)
+      (db/coravin-pour id 5 {:occurred_at "2026-01-05"})
+      (db/coravin-pour id 4 {:occurred_at "2026-01-06"})
+      (let [before (wine id)]
+        (db/finish-open-bottle id {:notes "ZZ my own note"})
+        (db/delete-inventory-history! (:id (latest-row id)))
+        (is (= [1 0 9.0] (stock-now (wine id))))
+        (is (= (:open_bottle_opened_at before)
+               (:open_bottle_opened_at (wine id)))))))
+  (testing "a later bottle's pours join it when that one is still open"
+    (let [id (new-wine! 2)]
+      (db/coravin-pour id 5)
+      (db/finish-open-bottle id {})
+      (let [finish (latest-row id)]
+        (db/coravin-pour id 4)
+        (db/delete-inventory-history! (:id finish))
+        (is (= [2 0 9.0] (stock-now (wine id)))))))
+  (testing "nothing reopens when a later bottle was finished too"
+    (let [id (new-wine! 2)]
+      (db/coravin-pour id 5)
+      (db/finish-open-bottle id {})
+      (let [finish (latest-row id)]
+        (db/coravin-pour id 4)
+        (db/finish-open-bottle id {})
+        (db/delete-inventory-history! (:id finish))
+        (is (= [1 0 nil] (stock-now (wine id))))))))
+
+(deftest old-history-learns-which-drinks-finished-the-open-bottle
+  (let [forget! (fn [id]
+                  (q-one {:update :inventory_history
+                          :set {:finished_open_bottle false}
+                          :where [:= :wine_id id]}))
+        finished (fn [id]
+                   (map :finished_open_bottle (db/get-inventory-history id)))
+        finished-id (new-wine! 3)
+        still-open-id (new-wine! 3)
+        stuck-id (new-wine! 1)]
+    (db/coravin-pour finished-id 5)
+    (db/finish-open-bottle finished-id {:notes "ZZ my own note"})
+    (db/adjust-quantity finished-id -1 {:reason "drunk"})
+    (db/coravin-pour still-open-id 5)
+    (db/adjust-quantity still-open-id -1 {:reason "drunk"})
+    (db/coravin-pour stuck-id 5)
+    (db/adjust-quantity stuck-id -1 {:reason "gift"})
+    (run! forget! [finished-id still-open-id stuck-id])
+    ;; What the bug left behind: none in stock, one open.
+    (q-one {:update :wines
+            :set {:open_bottle_opened_at [:now] :open_bottle_oz_poured 5}
+            :where [:= :id stuck-id]})
+    (jdbc/execute!
+     ds
+     (sql/format
+      (:sql (some #(when (= "0022-history-finished-open-bottle" (:id %)) %)
+                  migrations/migrations))))
+    (is (= [false true false] (finished finished-id)))
+    (is (= [false false] (finished still-open-id)) "a sealed bottle was drunk")
+    (is (= [2 0 5.0] (stock-now (wine still-open-id))))
+    (is (= [true false] (finished stuck-id)))
+    (is (= [0 0 nil] (stock-now (wine stuck-id))) "no longer shown open")))

@@ -557,7 +557,7 @@
 
 (defn- record-history!
   "Logs a stock change for the wine. `entry` gives :change_amount, :reason and
-   optionally :notes, :oz and :occurred_at."
+   optionally :notes, :oz, :occurred_at and :finished_open_bottle."
   [tx wine new-quantity entry]
   (q-one tx
          {:insert-into :inventory_history
@@ -590,6 +590,15 @@
    {:update :wines :set (assoc changes :updated_at [:now]) :where [:= :id id]})
   (clamp-out! tx id))
 
+(def ^:private nothing-open
+  {:open_bottle_opened_at nil :open_bottle_oz_poured nil})
+
+(defn- uses-open-bottle?
+  "Whether going down to `new-quantity` takes the wine's open bottle too.
+   Sealed ones go first."
+  [wine new-quantity]
+  (boolean (and (:open_bottle_opened_at wine) (< new-quantity 1))))
+
 (defn- finish-bottle!
   "Uses up the open bottle: one fewer in stock, nothing open."
   [tx wine {:keys [notes occurred_at]}]
@@ -597,18 +606,18 @@
     (record-history! tx
                      wine
                      new-qty
-                     (cond-> {:change_amount -1 :reason "drunk" :notes notes}
+                     (cond-> {:change_amount -1
+                              :reason "drunk"
+                              :notes notes
+                              :finished_open_bottle true}
                        occurred_at (assoc :occurred_at
                                           (->sql-timestamp occurred_at))))
-    (set-stock! tx
-                (:id wine)
-                {:quantity new-qty
-                 :open_bottle_opened_at nil
-                 :open_bottle_oz_poured nil})))
+    (set-stock! tx (:id wine) (assoc nothing-open :quantity new-qty))))
 
 (defn adjust-quantity
   "Adds `adjustment` bottles (negative to remove) and logs why. A restock also
-   raises original_quantity. Returns the wine's stock columns."
+   raises original_quantity. Using up the last bottle closes it if it was
+   open. Returns the wine's stock columns."
   ([id adjustment] (adjust-quantity id adjustment {}))
   ([id adjustment {:keys [reason notes occurred_at]}]
    (jdbc/with-transaction
@@ -617,19 +626,24 @@
           new-quantity (+ (:quantity wine 0) adjustment)
           reason (or reason (if (neg? adjustment) "drunk" "return"))
           restock? (= reason "restock")
+          finishes-open? (uses-open-bottle? wine new-quantity)
           wine (cond-> wine restock? (update :original_quantity + adjustment))]
       (when (neg? new-quantity)
         (throw (ex-info "Adjustment would make quantity negative"
                         {:status 400 :wine-id id})))
-      (record-history!
-       tx
-       wine
-       new-quantity
-       (cond-> {:change_amount adjustment :reason reason :notes notes}
-         occurred_at (assoc :occurred_at (->sql-timestamp occurred_at))))
+      (record-history! tx
+                       wine
+                       new-quantity
+                       (cond-> {:change_amount adjustment
+                                :reason reason
+                                :notes notes
+                                :finished_open_bottle finishes-open?}
+                         occurred_at (assoc :occurred_at
+                                            (->sql-timestamp occurred_at))))
       (set-stock! tx
                   id
                   (cond-> {:quantity new-quantity}
+                    finishes-open? (merge nothing-open)
                     restock? (assoc :original_quantity
                                     (:original_quantity wine))
                     ;; A bottle drunk is one already taken out.
@@ -666,14 +680,15 @@
 
 (defn coravin-pour
   "Record a Coravin pour of `oz` ounces from wine `id`. Opens a bottle on the
-  first pour and auto-finishes when total poured reaches the bottle volume
-  (derived from bottle_format). :occurred_at dates the pour, and the opening
-  when it is the first. Returns the wine's stock columns."
+  first pour (one already out of the cellar, if any) and auto-finishes when
+  total poured reaches the bottle volume (derived from bottle_format).
+  :occurred_at dates the pour, and the opening when it is the first. Returns the wine's stock columns."
   ([id oz] (coravin-pour id oz {}))
   ([id oz {:keys [notes occurred_at]}]
    (jdbc/with-transaction
     [tx ds]
     (let [wine (stock tx id)
+          opening? (nil? (:open_bottle_opened_at wine))
           poured (+ (double (or (:open_bottle_oz_poured wine) 0)) (double oz))]
       (when (zero? (:quantity wine 0))
         (throw (ex-info "No bottles available to pour from"
@@ -687,6 +702,9 @@
                                 :notes (when (seq notes) notes)}
                          occurred_at (assoc :occurred_at
                                             (->sql-timestamp occurred_at))))
+      ;; Like a drink, a bottle opened is one already taken out.
+      (when (and opening? (pos? (:out_quantity wine 0)))
+        (set-stock! tx id {:out_quantity (dec (:out_quantity wine))}))
       (if (>= poured (common/bottle-format->oz (:bottle_format wine)))
         (finish-bottle! tx
                         wine
@@ -695,9 +713,9 @@
         (set-stock! tx
                     id
                     (cond-> {:open_bottle_oz_poured poured}
-                      (nil? (:open_bottle_opened_at wine))
-                      (assoc :open_bottle_opened_at
-                             (or (->sql-timestamp occurred_at) [:now])))))))))
+                      opening? (assoc :open_bottle_opened_at
+                                      (or (->sql-timestamp occurred_at)
+                                          [:now])))))))))
 
 (defn finish-open-bottle
   "Mark the currently open bottle for wine `id` as finished. Decrements quantity
@@ -721,38 +739,58 @@
            :where [:= :wine_id wine-id]
            :order-by [[:occurred_at :desc] [:id :desc]]}))
 
-(defn- recompute-open-poured!
-  "Recompute the wine's open_bottle_oz_poured as the sum of oz across
-  coravin_pour rows added since the last 'drunk' row (or all of them if there's
-  no drunk row yet). Row id is used as the boundary — it's monotonic and not
-  user-editable, unlike occurred_at. No-op when the wine has no open bottle."
+(defn- last-finish-id
+  "Id of the newest history row that used up an open bottle, or 0. Ids mark the
+   order because, unlike occurred_at, they can't be edited."
   [tx wine-id]
-  (when (:open_bottle_opened_at (q-one tx
-                                       {:select [:open_bottle_opened_at]
-                                        :from :wines
-                                        :where [:= :id wine-id]}))
-    (let [last-drunk-id (or (:id (q-one tx
-                                        {:select [[[:max :id] :id]]
-                                         :from :inventory_history
-                                         :where [:and [:= :wine_id wine-id]
-                                                 [:= :reason "drunk"]]}))
-                            0)
-          total (:total (q-one tx
-                               {:select [[[:coalesce [:sum :oz] 0] :total]]
-                                :from :inventory_history
-                                :where [:and [:= :wine_id wine-id]
-                                        [:= :reason "coravin_pour"]
-                                        [:> :id last-drunk-id]]}))]
-      (q-one tx
-             {:update :wines
-              :set {:open_bottle_oz_poured total :updated_at [:now]}
-              :where [:= :id wine-id]}))))
+  (or (:id (q-one tx
+                  {:select [[[:max :id] :id]]
+                   :from :inventory_history
+                   :where [:and [:= :wine_id wine-id] :finished_open_bottle]}))
+      0))
+
+(defn- open-bottle-pours
+  "The open bottle's Coravin pours, oldest first: those since the last bottle
+   was finished."
+  [tx wine-id]
+  (q-many tx
+          {:select [:oz :occurred_at]
+           :from :inventory_history
+           :where [:and [:= :wine_id wine-id] [:= :reason "coravin_pour"]
+                   [:> :id (last-finish-id tx wine-id)]]
+           :order-by [:id]}))
+
+(defn- total-oz [pours] (reduce + 0 (keep :oz pours)))
+
+(defn- recompute-open-poured!
+  "Recompute the wine's open_bottle_oz_poured from the open bottle's pours.
+  No-op when the wine has no open bottle."
+  [tx wine-id]
+  (when (:open_bottle_opened_at (stock tx wine-id))
+    (set-stock! tx
+                wine-id
+                {:open_bottle_oz_poured (total-oz
+                                         (open-bottle-pours tx wine-id))})))
+
+(defn- reopen-bottle!
+  "Reopens the bottle that deleted history `row` had finished, with its pours.
+   Pours made since then join it. Nothing reopens if a later bottle was
+   finished too: those pours came from that one, so this one is sealed."
+  [tx {:keys [id wine_id occurred_at]}]
+  (when (< (last-finish-id tx wine_id) id)
+    (let [pours (open-bottle-pours tx wine_id)]
+      (set-stock! tx
+                  wine_id
+                  {:open_bottle_opened_at (or (:occurred_at (first pours))
+                                              occurred_at)
+                   :open_bottle_oz_poured (total-oz pours)}))))
 
 (defn update-inventory-history!
   "Update an inventory_history row. Editing :change_amount adjusts the wine's
   live quantity by the delta (e.g. correcting a drink from 1 to 2 bottles
   removes one more bottle) and keeps the row's own balance snapshot consistent.
-  Throws if the adjustment would drive quantity negative."
+  Removing the last bottle closes it if it was open. Throws if the adjustment
+  would drive quantity negative, or add too few bottles to cover the open one."
   [id updates]
   (let [valid-updates
         (select-keys updates [:occurred_at :reason :notes :oz :change_amount])
@@ -769,20 +807,25 @@
              new-ca (:change_amount valid-updates)
              delta (when (and new-ca existing)
                      (- new-ca (:change_amount existing)))
+             changed? (and delta (not (zero? delta)))
+             wine (when changed? (stock tx (:wine_id existing)))
+             new-q (when changed? (+ (:quantity wine) delta))
+             finishes-open? (and changed? (uses-open-bottle? wine new-q))
              set-map (cond-> set-map
-                       (and delta (not (zero? delta)))
-                       (assoc :new_quantity
-                              (+ (:new_quantity existing) delta)))]
-         (when (and delta (not (zero? delta)))
-           (let [wine (q-one tx
-                             {:select [:quantity]
-                              :from :wines
-                              :where [:= :id (:wine_id existing)]})
-                 new-q (+ (:quantity wine) delta)]
-             (when (neg? new-q)
-               (throw (ex-info "Adjustment would make quantity negative"
-                               {:status 400 :wine-id (:wine_id existing)})))
-             (set-stock! tx (:wine_id existing) {:quantity new-q})))
+                       changed? (assoc :new_quantity
+                                       (+ (:new_quantity existing) delta))
+                       finishes-open? (assoc :finished_open_bottle true))]
+         (when changed?
+           (when (neg? new-q)
+             (throw (ex-info "Adjustment would make quantity negative"
+                             {:status 400 :wine-id (:wine_id existing)})))
+           (when (and finishes-open? (pos? new-ca))
+             (throw (ex-info "Adjustment would remove the open bottle"
+                             {:status 400 :wine-id (:wine_id existing)})))
+           (set-stock! tx
+                       (:wine_id existing)
+                       (cond-> {:quantity new-q}
+                         finishes-open? (merge nothing-open))))
          (let [updated (q-one tx
                               {:update :inventory_history
                                :set set-map
@@ -795,8 +838,9 @@
 (defn- undo-stock-change!
   "Reverses what history `row` did to its wine's stock: bottles come back or
    go away again (a restock also lowers the laid-down count), and a move out
-   of the cellar or back is undone. Throws rather than leave stock negative."
-  [tx {:keys [wine_id reason change_amount]}]
+   of the cellar or back is undone. A finished bottle is open again. Throws
+   rather than leave stock negative or take away the open bottle."
+  [tx {:keys [wine_id reason change_amount finished_open_bottle] :as row}]
   (let [wine (stock tx wine_id)
         out (:out_quantity wine 0)]
     (case reason
@@ -804,10 +848,12 @@
       ;; set-stock! caps it at the sealed bottles left.
       "put_back" (set-stock! tx wine_id {:out_quantity (inc out)})
       (when-not (zero? change_amount)
-        (let [new-quantity (- (:quantity wine 0) change_amount)]
-          (when (neg? new-quantity)
+        (let [new-quantity (- (:quantity wine 0) change_amount)
+              open (if (:open_bottle_opened_at wine) 1 0)]
+          (when (< new-quantity open)
             (throw (ex-info (str "Can't undo: only "
-                                 (:quantity wine 0)
+                                 (- (:quantity wine 0) open)
+                                 (if (pos? open) " unopened" "")
                                  " in stock to take back")
                             {:status 400 :wine-id wine_id})))
           (set-stock! tx
@@ -817,7 +863,8 @@
                         (assoc :original_quantity
                                (max new-quantity
                                     (- (:original_quantity wine)
-                                       change_amount))))))))))
+                                       change_amount)))))
+          (when finished_open_bottle (reopen-bottle! tx row)))))))
 
 (defn delete-inventory-history!
   "Deletes history row `id` and undoes its effect on the wine's stock (a
@@ -826,7 +873,8 @@
   (jdbc/with-transaction
    [tx ds]
    (let [row (q-one tx
-                    {:select [:wine_id :reason :change_amount]
+                    {:select [:id :wine_id :reason :change_amount :occurred_at
+                              :finished_open_bottle]
                      :from :inventory_history
                      :where [:= :id id]})
          deleted?

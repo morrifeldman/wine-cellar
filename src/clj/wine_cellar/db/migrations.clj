@@ -155,7 +155,32 @@
       "ELSE ALTER TABLE wines RENAME COLUMN fridge_quantity TO out_quantity; "
       "END IF; END IF; END $$; "
       "UPDATE inventory_history SET reason = 'taken_out' WHERE reason = 'to_fridge'; "
-      "UPDATE inventory_history SET reason = 'put_back' WHERE reason = 'from_fridge';"]}}])
+      "UPDATE inventory_history SET reason = 'put_back' WHERE reason = 'from_fridge';"]}}
+   ;; Which history rows used up the open Coravin bottle. A drink of a
+   ;; sealed bottle looks the same otherwise, so old rows are a best guess:
+   ;; the notes the app writes on finishing, or the first drink after a
+   ;; pour, unless the bottle open now was opened before it.
+   {:id "0022-history-finished-open-bottle"
+    :sql
+    {:raw
+     ["ALTER TABLE inventory_history ADD COLUMN IF NOT EXISTS finished_open_bottle boolean NOT NULL DEFAULT false; "
+      ;; Using up the last bottle used to leave it open with none in stock.
+      "UPDATE wines SET open_bottle_opened_at = NULL, open_bottle_oz_poured = NULL "
+      "WHERE quantity = 0 AND open_bottle_opened_at IS NOT NULL; "
+      "UPDATE inventory_history h SET finished_open_bottle = true "
+      "WHERE (h.reason = 'drunk' AND h.change_amount = -1 "
+      "AND h.notes IN ('Finished open bottle', 'Auto-finished after Coravin pours')) "
+      "OR (h.change_amount < 0 "
+      "AND ((h.reason = 'drunk' AND h.change_amount = -1) OR h.new_quantity = 0) "
+      "AND EXISTS (SELECT 1 FROM inventory_history p "
+      "WHERE p.wine_id = h.wine_id AND p.reason = 'coravin_pour' AND p.id < h.id "
+      "AND NOT EXISTS (SELECT 1 FROM inventory_history d "
+      "WHERE d.wine_id = h.wine_id AND d.reason = 'drunk' "
+      "AND d.id > p.id AND d.id < h.id)) "
+      "AND NOT EXISTS (SELECT 1 FROM wines w "
+      "JOIN inventory_history o ON o.wine_id = w.id AND o.reason = 'coravin_pour' "
+      "WHERE w.id = h.wine_id AND o.id < h.id "
+      "AND o.occurred_at = w.open_bottle_opened_at::timestamp));"]}}])
 
 (def ^:private create-migrations-table
   {:create-table [:schema_migrations :if-not-exists]

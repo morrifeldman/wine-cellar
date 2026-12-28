@@ -193,6 +193,7 @@
     [:occurred_at :timestamp [:default [:now]]]
     [:created_at :timestamp [:default [:now]]] [:notes :text]
     [:oz :numeric [5 2]]
+    [:finished_open_bottle :boolean [:not nil] [:default false]]
     [[:foreign-key :wine_id] :references [:wines :id] :on-delete :cascade]]})
 
 (def cellar-reports-table-schema
