@@ -1,6 +1,8 @@
 (ns wine-cellar.db.inventory-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
+            [next.jdbc :as jdbc]
             [wine-cellar.db.api :as db]
+            [wine-cellar.db.connection :as conn]
             [wine-cellar.test-support :as ts]))
 
 (use-fixtures :once ts/with-system)
@@ -166,7 +168,49 @@
     (db/adjust-quantity id -1 {:reason "gift"})
     (is (= [2 0] (counts id)) "the gift was the bottle out")
     (db/adjust-quantity id -1 {:reason "gift"})
-    (is (= [1 0] (counts id)) "the next comes from the cellar")))
+    (is (= [1 0] (counts id)) "the next comes from the cellar")
+    (db/delete-inventory-history! (:id (latest-row id)))
+    (is (= [2 0] (counts id)) "undone, it goes back to the cellar")
+    (db/delete-inventory-history! (:id (latest-row id)))
+    (is (= [3 1] (counts id)) "undone, the first is out again")))
+
+(deftest undoing-a-drink-or-gift-restores-the-out-count
+  (doseq [reason ["drunk" "gift"]]
+    (testing reason
+      (let [id (new-wine! 5)]
+        (db/take-out-of-cellar id 1)
+        (db/adjust-quantity id -3 {:reason reason})
+        (is (= [2 0] (counts id)))
+        (db/delete-inventory-history! (:id (latest-row id)))
+        (is (= [5 1] (counts id)) "only the one that was out goes back out")))))
+
+(deftest editing-a-bottle-count-keeps-the-out-count-right
+  (doseq [reason ["drunk" "gift"]]
+    (testing reason
+      (let [id (new-wine! 5)
+            _ (db/take-out-of-cellar id 2)
+            _ (db/adjust-quantity id -1 {:reason reason})
+            row-id (:id (latest-row id))
+            edit! #(do (db/update-inventory-history! row-id {:change_amount %})
+                       (counts id))]
+        (is (= [4 1] (counts id)))
+        (is (= [2 0] (edit! -3)) "the extra bottles come from those out first")
+        (is (= [3 0] (edit! -2)) "a cellar bottle is the first to come back")
+        (is (= [4 1] (edit! -1)) "then one that was out")
+        (edit! -3)
+        (db/delete-inventory-history! row-id)
+        (is (= [5 2] (counts id)))))))
+
+(deftest history-from-before-out-change-restores-stock-only
+  (let [id (new-wine! 3)]
+    (db/take-out-of-cellar id 1)
+    (db/adjust-quantity id -1 {:reason "drunk"})
+    (let [row-id (:id (latest-row id))]
+      (jdbc/execute!
+       conn/ds
+       ["UPDATE inventory_history SET out_change = NULL WHERE id = ?" row-id])
+      (db/delete-inventory-history! row-id)
+      (is (= [3 0] (counts id))))))
 
 (deftest broken-and-correction-take-from-the-cellar-first
   (doseq [reason ["broken" "correction"]]
