@@ -43,6 +43,24 @@
     (is (= 0 (:quantity (wine id))))
     (is (= 1 (count (db/get-inventory-history id))))))
 
+;; A blank laid-down count means it isn't known, so nothing may invent one.
+(deftest blank-laid-down-count-stays-blank
+  (doseq [[reason adjustment] [["restock" 3] ["drunk" -1]]]
+    (testing reason
+      (let [id (new-wine! 2)]
+        (db/update-wine! id {:original_quantity nil})
+        (is (nil? (:original_quantity
+                   (db/adjust-quantity id adjustment {:reason reason}))))
+        (is (= [(+ 2 adjustment) nil]
+               ((juxt :quantity :original_quantity) (wine id))))
+        (let [row (first (db/get-inventory-history id))]
+          (is (nil? (:original_quantity row)) "nor does the history row")
+          (db/update-inventory-history! (:id row)
+                                        {:change_amount (* 2 adjustment)})
+          (is (= [(+ 2 (* 2 adjustment)) nil]
+                 ((juxt :quantity :original_quantity) (wine id)))
+              "nor does editing it"))))))
+
 (deftest coravin-pours-open-and-finish-a-bottle
   (let [id (new-wine! 2)]
     (testing "the first pour opens a bottle without using one up"
@@ -132,6 +150,51 @@
       (is (= 1 (:out_quantity (wine id))) "the put-back is undone")
       (is (= 3 (:quantity (wine id))) "stock never moved"))))
 
+;; Stock and laid-down count, on the wine and in its latest history row.
+(defn- counts
+  [id]
+  [((juxt :quantity :original_quantity) (wine id))
+   ((juxt :new_quantity :original_quantity) (latest-row id))])
+
+(deftest editing-a-restock-corrects-the-laid-down-count
+  (testing "the bottle count moves stock and laid down together"
+    (let [id (new-wine! 2)]
+      (db/adjust-quantity id 3 {:reason "restock"})
+      (db/update-inventory-history! (:id (latest-row id)) {:change_amount 5})
+      (is (= [[7 7] [7 7]] (counts id)))
+      (db/update-inventory-history! (:id (latest-row id)) {:change_amount 1})
+      (is (= [[3 3] [3 3]] (counts id)))
+      (testing "and deleting it afterwards undoes the corrected amount"
+        (db/delete-inventory-history! (:id (latest-row id)))
+        (is (= [2 2] ((juxt :quantity :original_quantity) (wine id)))))))
+  (testing "a note or date leaves both alone"
+    (let [id (new-wine! 2)]
+      (db/adjust-quantity id 3 {:reason "restock"})
+      (db/update-inventory-history!
+       (:id (latest-row id))
+       {:change_amount 3 :reason "restock" :notes "ZZ note"})
+      (is (= [[5 5] [5 5]] (counts id)))))
+  (testing "a drink's bottle count leaves laid down alone"
+    (let [id (new-wine! 4)]
+      (db/adjust-quantity id -1 {:reason "drunk"})
+      (db/update-inventory-history! (:id (latest-row id)) {:change_amount -2})
+      (is (= [[2 4] [2 4]] (counts id)))))
+  (testing "changing the reason adds or removes the restock"
+    (let [id (new-wine! 5)]
+      (db/adjust-quantity id -3 {:reason "drunk"})
+      (db/adjust-quantity id 3 {:reason "restock"})
+      (is (= [[5 8] [5 8]] (counts id)))
+      (db/update-inventory-history! (:id (latest-row id)) {:reason "return"})
+      (is (= [[5 5] [5 5]] (counts id)))
+      (db/update-inventory-history! (:id (latest-row id)) {:reason "restock"})
+      (is (= [[5 8] [5 8]] (counts id)))))
+  (testing "laid down never drops below the stock"
+    (let [id (new-wine! 2)]
+      (db/adjust-quantity id 3 {:reason "restock"})
+      (db/update-wine! id {:original_quantity 5 :quantity 6})
+      (db/update-inventory-history! (:id (latest-row id)) {:change_amount 2})
+      (is (= [5 5] ((juxt :quantity :original_quantity) (wine id)))))))
+
 (deftest bottles-go-out-of-the-cellar-and-back
   (let [id (new-wine! 3)]
     (testing "taking out keeps the bottle in stock"
@@ -160,19 +223,19 @@
                             (db/take-out-of-cellar id 1))))))
 
 ;; [quantity out_quantity]
-(defn- counts [id] ((juxt :quantity :out_quantity) (wine id)))
+(defn- out-counts [id] ((juxt :quantity :out_quantity) (wine id)))
 
 (deftest a-gift-takes-a-bottle-already-out-first
   (let [id (new-wine! 3)]
     (db/take-out-of-cellar id 1)
     (db/adjust-quantity id -1 {:reason "gift"})
-    (is (= [2 0] (counts id)) "the gift was the bottle out")
+    (is (= [2 0] (out-counts id)) "the gift was the bottle out")
     (db/adjust-quantity id -1 {:reason "gift"})
-    (is (= [1 0] (counts id)) "the next comes from the cellar")
+    (is (= [1 0] (out-counts id)) "the next comes from the cellar")
     (db/delete-inventory-history! (:id (latest-row id)))
-    (is (= [2 0] (counts id)) "undone, it goes back to the cellar")
+    (is (= [2 0] (out-counts id)) "undone, it goes back to the cellar")
     (db/delete-inventory-history! (:id (latest-row id)))
-    (is (= [3 1] (counts id)) "undone, the first is out again")))
+    (is (= [3 1] (out-counts id)) "undone, the first is out again")))
 
 (deftest undoing-a-drink-or-gift-restores-the-out-count
   (doseq [reason ["drunk" "gift"]]
@@ -180,9 +243,10 @@
       (let [id (new-wine! 5)]
         (db/take-out-of-cellar id 1)
         (db/adjust-quantity id -3 {:reason reason})
-        (is (= [2 0] (counts id)))
+        (is (= [2 0] (out-counts id)))
         (db/delete-inventory-history! (:id (latest-row id)))
-        (is (= [5 1] (counts id)) "only the one that was out goes back out")))))
+        (is (= [5 1] (out-counts id))
+            "only the one that was out goes back out")))))
 
 (deftest editing-a-bottle-count-keeps-the-out-count-right
   (doseq [reason ["drunk" "gift"]]
@@ -192,14 +256,14 @@
             _ (db/adjust-quantity id -1 {:reason reason})
             row-id (:id (latest-row id))
             edit! #(do (db/update-inventory-history! row-id {:change_amount %})
-                       (counts id))]
-        (is (= [4 1] (counts id)))
+                       (out-counts id))]
+        (is (= [4 1] (out-counts id)))
         (is (= [2 0] (edit! -3)) "the extra bottles come from those out first")
         (is (= [3 0] (edit! -2)) "a cellar bottle is the first to come back")
         (is (= [4 1] (edit! -1)) "then one that was out")
         (edit! -3)
         (db/delete-inventory-history! row-id)
-        (is (= [5 2] (counts id)))))))
+        (is (= [5 2] (out-counts id)))))))
 
 (deftest history-from-before-out-change-restores-stock-only
   (let [id (new-wine! 3)]
@@ -210,7 +274,7 @@
        conn/ds
        ["UPDATE inventory_history SET out_change = NULL WHERE id = ?" row-id])
       (db/delete-inventory-history! row-id)
-      (is (= [3 0] (counts id))))))
+      (is (= [3 0] (out-counts id))))))
 
 (deftest broken-and-correction-take-from-the-cellar-first
   (doseq [reason ["broken" "correction"]]
@@ -218,9 +282,9 @@
       (let [id (new-wine! 2)]
         (db/take-out-of-cellar id 1)
         (db/adjust-quantity id -1 {:reason reason})
-        (is (= [1 1] (counts id)))
+        (is (= [1 1] (out-counts id)))
         (db/adjust-quantity id -1 {:reason reason})
-        (is (= [0 0] (counts id)))))))
+        (is (= [0 0] (out-counts id)))))))
 
 (deftest bottles-out-never-exceed-stock
   (let [id (new-wine! 2)]
