@@ -195,6 +195,7 @@
     [:oz :numeric [5 2]]
     ;; What the row did to the wine's out_quantity; NULL if not recorded.
     [:out_change :integer]
+    [:finished_open_bottle :boolean [:not nil] [:default false]]
     [[:foreign-key :wine_id] :references [:wines :id] :on-delete :cascade]]})
 
 (def cellar-reports-table-schema

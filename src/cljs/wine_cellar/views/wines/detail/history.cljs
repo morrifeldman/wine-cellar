@@ -61,22 +61,22 @@
   Returns the records re-sorted in the original descending order."
   [history]
   (let [ascending (sort-by (juxt :occurred_at :id) history)
-        enriched
-        (reduce
-         (fn [{:keys [is-open rows]} row]
-           (let [open-before is-open
-                 open-after (cond (= "coravin_pour" (:reason row)) true
-                                  (and is-open (= "drunk" (:reason row))) false
-                                  :else is-open)
-                 dp (- (or (:previous_quantity row) 0) (if open-before 1 0))
-                 dn (- (or (:new_quantity row) 0) (if open-after 1 0))]
-             {:is-open open-after
-              :rows (conj rows
-                          (assoc row
-                                 :display_prev_quantity dp
-                                 :display_new_quantity dn))}))
-         {:is-open false :rows []}
-         ascending)]
+        enriched (reduce
+                  (fn [{:keys [is-open rows]} row]
+                    (let [open-before is-open
+                          open-after (cond (= "coravin_pour" (:reason row)) true
+                                           (:finished_open_bottle row) false
+                                           :else is-open)
+                          dp (- (or (:previous_quantity row) 0)
+                                (if open-before 1 0))
+                          dn (- (or (:new_quantity row) 0) (if open-after 1 0))]
+                      {:is-open open-after
+                       :rows (conj rows
+                                   (assoc row
+                                          :display_prev_quantity dp
+                                          :display_new_quantity dn))}))
+                  {:is-open false :rows []}
+                  ascending)]
     (reverse (:rows enriched))))
 
 (defn history-balance-cell
@@ -145,15 +145,25 @@
 
 (defn- bottles [n] (str n (if (= 1 n) " bottle" " bottles")))
 
+(defn- last-finish-id
+  "Id of the newest record that used up an open bottle, or 0."
+  [history]
+  (transduce (comp (filter :finished_open_bottle) (map :id)) max 0 history))
+
 (defn- undo-message
-  "What deleting history `record` does to the wine's stock."
-  [{:keys [reason change_amount]}]
+  "What deleting `record` from the wine's `history` does to its stock."
+  [{:keys [id reason change_amount finished_open_bottle]} history]
   (cond (= reason "taken_out") "The bottle goes back into the cellar."
         (= reason "put_back") "The bottle counts as out of the cellar again."
         (pos? change_amount)
         (str "This takes away the " (bottles change_amount) " it added.")
-        (neg? change_amount)
-        (str "This puts " (bottles (- change_amount)) " back in stock.")
+        (neg? change_amount) (str "This puts "
+                                  (bottles (- change_amount))
+                                  " back in stock"
+                                  (when (and finished_open_bottle
+                                             (= id (last-finish-id history)))
+                                    ", with the Coravin bottle open again")
+                                  ".")
         :else "The wine's stock doesn't change."))
 
 (defn history-edit-dialog
@@ -177,18 +187,20 @@
        :title "Edit History Record"
        :on-close on-close
        :max-width "sm"
-       :on-delete (fn []
-                    (confirm! app-state
-                              {:title "Delete this history record?"
-                               :message (undo-message record)
-                               :confirm-label "Delete"
-                               :danger? true
-                               :on-confirm (fn []
-                                             (api/delete-inventory-history
-                                              app-state
-                                              wine-id
-                                              (:id record))
-                                             (on-close))}))
+       :on-delete
+       (fn []
+         (confirm! app-state
+                   {:title "Delete this history record?"
+                    :message (undo-message
+                              record
+                              (get-in @app-state [:inventory-history wine-id]))
+                    :confirm-label "Delete"
+                    :danger? true
+                    :on-confirm (fn []
+                                  (api/delete-inventory-history app-state
+                                                                wine-id
+                                                                (:id record))
+                                  (on-close))}))
        :save-label "Save Changes"
        :on-save (fn []
                   (let [n (js/parseInt (:bottles @local-state) 10)
@@ -317,15 +329,11 @@
                      0)
           remaining (max 0 (js/Math.round (- bottle-oz poured)))
           history @(r/cursor app-state [:inventory-history (:id wine)])
-          ;; coravin_pour rows since the most recent drunk row (or all if
-          ;; none)
-          last-drunk-id (->> history
-                             (filter #(= (:reason %) "drunk"))
-                             (map :id)
-                             (apply max 0))
+          ;; coravin_pour rows since the last open bottle was finished
+          finish-id (last-finish-id history)
           pours (->> history
                      (filter #(and (= (:reason %) "coravin_pour")
-                                   (> (:id %) last-drunk-id)))
+                                   (> (:id %) finish-id)))
                      (sort-by :id))]
       [detail-section {:icon wine-bar :label "Open Bottle"}
        [box
