@@ -155,7 +155,13 @@
       "ELSE ALTER TABLE wines RENAME COLUMN fridge_quantity TO out_quantity; "
       "END IF; END IF; END $$; "
       "UPDATE inventory_history SET reason = 'taken_out' WHERE reason = 'to_fridge'; "
-      "UPDATE inventory_history SET reason = 'put_back' WHERE reason = 'from_fridge';"]}}])
+      "UPDATE inventory_history SET reason = 'put_back' WHERE reason = 'from_fridge';"]}}
+   ;; How many of a drink's or gift's bottles were already out of the
+   ;; cellar, so undoing it can put them back out. NULL on older rows.
+   {:id "0022-history-out-change"
+    :sql
+    {:raw
+     ["ALTER TABLE inventory_history ADD COLUMN IF NOT EXISTS out_change integer;"]}}])
 
 (def ^:private create-migrations-table
   {:create-table [:schema_migrations :if-not-exists]

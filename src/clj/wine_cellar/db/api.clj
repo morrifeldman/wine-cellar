@@ -557,7 +557,7 @@
 
 (defn- record-history!
   "Logs a stock change for the wine. `entry` gives :change_amount, :reason and
-   optionally :notes, :oz and :occurred_at."
+   optionally :notes, :oz, :occurred_at and :out_change."
   [tx wine new-quantity entry]
   (q-one tx
          {:insert-into :inventory_history
@@ -569,8 +569,8 @@
 
 (defn- clamp-out!
   "Keeps the out-of-cellar count within the sealed bottles left (stock less any open
-   bottle), so a bottle gifted, broken or opened when the cellar has none
-   comes from those taken out. Returns the wine's stock columns."
+   bottle), so a bottle broken, corrected away or opened when the cellar has
+   none left comes from those taken out. Returns the wine's stock columns."
   [tx id]
   (q-one tx
          {:update :wines
@@ -606,6 +606,16 @@
                  :open_bottle_opened_at nil
                  :open_bottle_oz_poured nil})))
 
+(def ^:private out-first-reasons
+  "Reasons whose bottles come from those already out of the cellar first."
+  #{"drunk" "gift"})
+
+(defn- out-taken
+  "The change to a wine's out count when `n` of its bottles go for `reason`,
+   with `out` of them out of the cellar: zero or negative."
+  [reason out n]
+  (if (out-first-reasons reason) (- (min out n)) 0))
+
 (defn- laid-down-change
   "How much a history row raises its wine's laid-down count: only restocks do."
   [{:keys [reason change_amount]}]
@@ -630,31 +640,34 @@
           new-quantity (+ (:quantity wine 0) adjustment)
           reason (or reason (if (neg? adjustment) "drunk" "return"))
           restock? (= reason "restock")
+          out (:out_quantity wine 0)
+          out-change (when (and (out-first-reasons reason) (neg? adjustment))
+                       (out-taken reason out (- adjustment)))
           wine (cond-> wine
                  (and restock? (:original_quantity wine))
                  (update :original_quantity + adjustment))]
       (when (neg? new-quantity)
         (throw (ex-info "Adjustment would make quantity negative"
                         {:status 400 :wine-id id})))
-      (record-history!
-       tx
-       wine
-       new-quantity
-       (cond-> {:change_amount adjustment :reason reason :notes notes}
-         occurred_at (assoc :occurred_at (->sql-timestamp occurred_at))))
+      (record-history! tx
+                       wine
+                       new-quantity
+                       (cond-> {:change_amount adjustment
+                                :reason reason
+                                :notes notes
+                                :out_change out-change}
+                         occurred_at (assoc :occurred_at
+                                            (->sql-timestamp occurred_at))))
       (set-stock! tx
                   id
                   (cond-> {:quantity new-quantity}
                     restock? (assoc :original_quantity
                                     (:original_quantity wine))
-                    ;; A bottle drunk is one already taken out.
-                    (and (= reason "drunk") (neg? adjustment))
-                    (assoc :out_quantity
-                           (max 0 (+ (:out_quantity wine 0) adjustment)))))))))
+                    out-change (assoc :out_quantity (+ out out-change))))))))
 
 (defn take-out-of-cellar
   "Takes `n` sealed bottles out of the cellar (negative `n` puts
-   them back). They stay in stock until drunk. Returns the wine's stock
+   them back). They stay in stock until drunk or gifted. Returns the wine's stock
    columns."
   [id n]
   (jdbc/with-transaction
@@ -763,10 +776,21 @@
               :set {:open_bottle_oz_poured total :updated_at [:now]}
               :where [:= :id wine-id]}))))
 
+(defn- edited-out-change
+  "What history `row` did to its wine's out count once its :change_amount moves
+   by `delta`, with `out` bottles out now. More bottles gone come from those out
+   first; fewer return to the cellar before any go back out."
+  [{:keys [reason change_amount out_change]} delta out]
+  (let [out-change (or out_change 0)]
+    (if (neg? delta)
+      (+ out-change (out-taken reason out (- delta)))
+      (max out-change (min 0 (+ change_amount delta))))))
+
 (defn update-inventory-history!
   "Update an inventory_history row. Editing :change_amount adjusts the wine's
   live quantity by the delta (e.g. correcting a drink from 1 to 2 bottles
-  removes one more bottle) and keeps the row's own balance snapshot consistent.
+  removes one more bottle), and its out count for a drink or gift, and keeps
+  the row's own balance snapshot consistent.
   The laid-down count follows when the row is, or stops being, a restock.
   Throws if the adjustment would drive quantity negative."
   [id updates]
@@ -780,7 +804,8 @@
        [tx ds]
        (let [existing (q-one tx
                              {:select [:wine_id :reason :change_amount
-                                       :new_quantity :original_quantity]
+                                       :new_quantity :original_quantity
+                                       :out_change]
                               :from :inventory_history
                               :where [:= :id id]})
              edited (merge existing valid-updates)
@@ -791,26 +816,38 @@
                                (- (laid-down-change edited)
                                   (laid-down-change existing))
                                0)
+             wine (when-not (and (zero? delta) (zero? laid-down-delta))
+                    (stock tx (:wine_id existing)))
+             out-change (when-not (zero? delta)
+                          (edited-out-change
+                           (assoc existing :reason (:reason edited))
+                           delta
+                           (:out_quantity wine)))
              set-map
              (cond-> set-map
                (not (zero? delta)) (assoc :new_quantity
-                                          (+ (:new_quantity existing) delta))
+                                          (+ (:new_quantity existing) delta)
+                                          :out_change out-change)
                (and (not (zero? laid-down-delta)) (:original_quantity existing))
                (assoc :original_quantity
                       (+ (:original_quantity existing) laid-down-delta)))]
-         (when-not (and (zero? delta) (zero? laid-down-delta))
-           (let [wine (stock tx (:wine_id existing))
-                 new-q (+ (:quantity wine) delta)]
+         (when wine
+           (let [new-q (+ (:quantity wine) delta)]
              (when (neg? new-q)
                (throw (ex-info "Adjustment would make quantity negative"
                                {:status 400 :wine-id (:wine_id existing)})))
-             (set-stock! tx
-                         (:wine_id existing)
-                         (cond-> {:quantity new-q}
-                           (not (zero? laid-down-delta))
-                           (assoc
-                            :original_quantity
-                            (change-laid-down wine laid-down-delta new-q))))))
+             (set-stock!
+              tx
+              (:wine_id existing)
+              (cond-> {:quantity new-q}
+                ;; Swap the row's old effect for its new one.
+                out-change (assoc :out_quantity
+                                  (+ (:out_quantity wine)
+                                     (- out-change
+                                        (or (:out_change existing) 0))))
+                (not (zero? laid-down-delta))
+                (assoc :original_quantity
+                       (change-laid-down wine laid-down-delta new-q))))))
          (let [updated (q-one tx
                               {:update :inventory_history
                                :set set-map
@@ -822,9 +859,10 @@
 
 (defn- undo-stock-change!
   "Reverses what history `row` did to its wine's stock: bottles come back or
-   go away again (a restock also lowers the laid-down count), and a move out
-   of the cellar or back is undone. Throws rather than leave stock negative."
-  [tx {:keys [wine_id reason change_amount] :as row}]
+   go away again (a restock also lowers the laid-down count), those that were
+   out of the cellar go back out, and a move out or back is undone. Throws
+   rather than leave stock negative."
+  [tx {:keys [wine_id reason change_amount out_change] :as row}]
   (let [wine (stock tx wine_id)
         out (:out_quantity wine 0)]
     (case reason
@@ -840,7 +878,8 @@
                             {:status 400 :wine-id wine_id})))
           (set-stock! tx
                       wine_id
-                      (cond-> {:quantity new-quantity}
+                      (cond-> {:quantity new-quantity
+                               :out_quantity (- out (or out_change 0))}
                         (= reason "restock") (assoc :original_quantity
                                                     (change-laid-down
                                                      wine
@@ -854,7 +893,7 @@
   (jdbc/with-transaction
    [tx ds]
    (let [row (q-one tx
-                    {:select [:wine_id :reason :change_amount]
+                    {:select [:wine_id :reason :change_amount :out_change]
                      :from :inventory_history
                      :where [:= :id id]})
          deleted?
