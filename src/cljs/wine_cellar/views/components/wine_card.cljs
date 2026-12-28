@@ -15,7 +15,7 @@
             [wine-cellar.common :as common]
             [wine-cellar.utils.vintage :refer
              [tasting-window-status tasting-window-color]]
-            [wine-cellar.views.components :refer [quantity-control]]
+            [wine-cellar.views.components :refer [bottle-menu quantity-control]]
             [wine-cellar.state :as app-state]
             [wine-cellar.theme :as theme]
             [wine-cellar.api :as api]
@@ -277,23 +277,37 @@
        [box {:component "span"} (str "~" remaining "oz left")]])))
 
 (defn out-badge
-  "Count of bottles taken out of the cellar but not drunk yet."
-  [wine]
-  (let [n (common/out-count wine)]
-    (when (pos? n)
-      [box
-       {:title (str n " out of the cellar")
-        :sx {:display "flex"
-             :alignItems "center"
-             :gap 0.25
-             :px 0.75
-             :py 0.25
-             :borderRadius 1
-             :border "1px solid rgba(255, 255, 255, 0.2)"
-             :color "text.secondary"
-             :fontSize "0.875rem"
-             :whiteSpace "nowrap"}} [move-up {:sx {:fontSize "0.9rem"}}]
-       [box {:component "span"} n]])))
+  "Count of bottles taken out of the cellar but not drunk yet; clicking it
+   offers to put them back."
+  [_app-state _wine]
+  (let [anchor-el (r/atom nil)]
+    (fn [app-state wine]
+      (let [n (common/out-count wine)]
+        (when (pos? n)
+          [:<>
+           [box
+            {:component "button"
+             :type "button"
+             :title (str n " out of the cellar")
+             :aria-label (str n " out of the cellar")
+             :aria-haspopup "menu"
+             :onClick #(reset! anchor-el (.-currentTarget %))
+             :sx {:display "flex"
+                  :alignItems "center"
+                  :gap 0.25
+                  :px 0.75
+                  :py 0.25
+                  :borderRadius 1
+                  :border "1px solid rgba(255, 255, 255, 0.2)"
+                  :background "none"
+                  :color "text.secondary"
+                  :font "inherit"
+                  :fontSize "0.875rem"
+                  :whiteSpace "nowrap"
+                  :cursor "pointer"
+                  ":hover" {:backgroundColor "action.hover"}}}
+            [move-up {:sx {:fontSize "0.9rem"}}] [box {:component "span"} n]]
+           [bottle-menu app-state wine anchor-el #{:put-back}]])))))
 
 (defn wine-quantity-display
   [app-state wine]
@@ -305,7 +319,7 @@
                        (str full-count "/" original-quantity)
                        (str full-count))]
     [box {:sx {:display "flex" :alignItems "center" :gap 1}}
-     (when open? [open-bottle-badge wine]) [out-badge wine]
+     (when open? [open-bottle-badge wine]) [out-badge app-state wine]
      [quantity-control app-state (:id wine) quantity display-text
       original-quantity
       {:mode :card :minus-icon [wine-bar {:fontSize "small"}] :wine wine}]]))

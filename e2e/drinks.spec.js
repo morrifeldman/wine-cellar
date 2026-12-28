@@ -11,7 +11,7 @@ const iso = daysAgo => {
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-const cleanUp = () => sql(`delete from wines where name = '${NAME}'`);
+const cleanUp = () => sql(`delete from wines where name like '${NAME}%'`);
 let wineId;
 
 test.beforeAll(() => {
@@ -104,4 +104,33 @@ test('drinks, pours, finishes and gifts are dated in their dialogs', async ({ pa
   await pick('Take out of cellar');
   await expect(page.getByText('1 out of the cellar')).toBeVisible();
   await expect(dialog).toBeHidden();
+});
+
+test("a card's out-of-cellar icon offers to put bottles back", async ({ page }) => {
+  repl(`(let [w (wine-cellar.db.api/create-wine
+    {:name "${NAME} Out" :producer "Domaine E2E" :country "France"
+     :region "Loire" :style "White" :quantity 6})]
+    (wine-cellar.db.api/take-out-of-cellar (:id w) 3))`);
+  await page.context().addCookies([
+    { name: 'auth-token', value: getAuthToken(), domain: 'localhost', path: '/' }]);
+  await page.goto('/');
+  const card = page.locator('.MuiPaper-root', { hasText: `${NAME} Out` });
+  const dialog = page.getByRole('dialog');
+  const putBack = async n => {
+    await card.getByRole('button', { name: `${n} out of the cellar` }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Back to cellar']);
+    await page.getByRole('menuitem', { name: 'Back to cellar' }).click();
+  };
+
+  // several out: it asks how many
+  await putBack(3);
+  await dialog.getByLabel('Bottles').fill('2');
+  await dialog.getByRole('button', { name: 'Put back' }).click();
+  await expect(dialog).toBeHidden();
+
+  // the last one goes straight back, and the icon goes with it
+  await putBack(1);
+  await expect(card.getByRole('button', { name: 'out of the cellar' })).toBeHidden();
+  await expect(card).toBeVisible();
+  await expect(page).toHaveURL('/');
 });
