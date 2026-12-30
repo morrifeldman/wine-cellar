@@ -47,8 +47,8 @@
    "garnish" local-florist
    "other" more-horiz})
 
-;; Mixers on hand all light up in the one accent: which shelf an item lives on
-;; is already said by the section it sits in.
+;; Ingredients on hand all light up in the one accent: which shelf an item
+;; lives on is already said by the section it sits in.
 (def item-color :rose)
 
 (defn- category-select

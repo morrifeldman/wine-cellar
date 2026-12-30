@@ -22,8 +22,8 @@
   (when s (let [id (js/parseInt s 10)] (when-not (js/isNaN id) id))))
 
 (defn- highlight-ids
-  "The Mixers items the URL marks, in the order it names them — which is the
-   order the ingredient listed its bottles in, so the first one is the one to
+  "The Ingredients items the URL marks, in the order it names them — which is
+   the order the ingredient listed its bottles in, so the first one is the one to
    scroll to."
   [match]
   (when-let [highlight (:highlight (:query-params match))]

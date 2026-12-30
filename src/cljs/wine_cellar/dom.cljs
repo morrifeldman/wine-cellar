@@ -27,8 +27,8 @@
 (defn scroll-spirit-into-view! [id] (scroll-to-top-of! (spirit-id id)))
 
 (defn scroll-bar-item-into-view!
-  "Centers a Mixers item rather than putting it at the top: the items are small
-   chips in a long grid, and one pinned to the top edge reads as cropped."
+  "Centers an Ingredients item rather than putting it at the top: the items are
+   small chips in a long grid, and one pinned to the top edge reads as cropped."
   [id]
   (js/setTimeout
    (fn []

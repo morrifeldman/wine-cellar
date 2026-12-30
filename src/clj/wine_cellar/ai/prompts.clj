@@ -250,7 +250,7 @@
       (str header "\n" body suffix))))
 
 (defn bar-context-text
-  "Renders bar inventory (spirits, mixers/garnishes, recipes) as a text summary."
+  "Renders bar inventory (spirits, ingredients, recipes) as a text summary."
   [{:keys [spirits inventory-items recipes]}]
   (when (or (seq spirits) (seq inventory-items) (seq recipes))
     (let [spirits-section
@@ -287,7 +287,7 @@
           inventory-section
           (when (seq inventory-items)
             (let [by-cat (group-by :category inventory-items)]
-              (str "Mixers & Garnishes:\n"
+              (str "Ingredients:\n"
                    (str/join "\n"
                              (for [[cat items] by-cat
                                    :let [label (str/capitalize cat)]]

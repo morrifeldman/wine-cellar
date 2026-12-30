@@ -12,7 +12,7 @@
 
 (deftest spirit-categories
   (is (= 201 (status :post "/api/spirits" {:name "ZZ Gin" :category "gin"})))
-  (testing "a mixer shelf is not a spirit category"
+  (testing "an ingredient shelf is not a spirit category"
     (is (= 400
            (status :post "/api/spirits" {:name "ZZ Soda" :category "soda"})))))
 
@@ -20,11 +20,11 @@
   (is (=
        201
        (status :post "/api/bar-inventory" {:name "ZZ Lime" :category "fruit"})))
-  (testing "a spirit category is not a mixer shelf"
+  (testing "a spirit category is not an ingredient shelf"
     (is (=
          400
          (status :post "/api/bar-inventory" {:name "ZZ Rum" :category "rum"}))))
-  (testing "an item can move to another shelf, but only a mixer one"
+  (testing "an item can move to another shelf, but only an ingredient one"
     (let [id (-> (ts/request :post
                              "/api/bar-inventory"
                              {:name "ZZ Orange" :category "fruit"})

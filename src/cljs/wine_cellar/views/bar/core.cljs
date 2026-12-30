@@ -43,10 +43,10 @@
        {:value tab-index
         :on-change (fn [_ v]
                      ;; A hand-picked tab starts fresh: drop the add-form
-                     ;; prefill a recipe ingredient left for the Mixers
-                     ;; tab, and clear the recipe filters that only a Back
-                     ;; should keep. The highlights clear themselves — the
-                     ;; tab's URL doesn't name any.
+                     ;; prefill a recipe ingredient left for the
+                     ;; Ingredients tab, and clear the recipe filters that
+                     ;; only a Back should keep. The highlights clear
+                     ;; themselves — the tab's URL doesn't name any.
                      (swap! app-state update
                        :bar
                        (fn [bar]
@@ -58,8 +58,14 @@
                        :spirits (nav/go-bar-spirits!)
                        :inventory (nav/go-bar-inventory!)
                        (nav/go-bar-recipes!)))
-        :sx {:flex 1}} [tab {:label "Recipes"}] [tab {:label "Spirits"}]
-       [tab {:label "Mixers"}]]
+        ;; MUI's own tab widths push the last label off a narrow phone, so
+        ;; there the tabs shrink to their text and share what's left over.
+        :sx {:flex 1
+             "& .MuiTab-root" {:minWidth {:xs 0 :sm 90}
+                               :px {:xs 1 :sm 2}
+                               :flexGrow {:xs 1 :sm 0}}}}
+       [tab {:label "Recipes"}] [tab {:label "Spirits"}]
+       [tab {:label "Ingredients"}]]
       (when (= active-tab :recipes)
         [button
          {:size "small"

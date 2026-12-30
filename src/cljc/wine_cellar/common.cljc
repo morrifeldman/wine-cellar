@@ -38,7 +38,7 @@
    "vermouth" "other"])
 
 (def bar-inventory-categories
-  "Shelves for mixers and garnishes in the bar inventory, in display order. A
+  "Shelves for ingredients in the bar inventory, in display order. A
    different vocabulary from spirit-categories."
   ["fruit" "juice" "soda" "syrup" "bitters" "garnish" "other"])
 

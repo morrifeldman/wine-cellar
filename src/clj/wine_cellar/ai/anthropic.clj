@@ -446,7 +446,7 @@
      :description
      (str
       "Exactly one entry per ingredient index shown. inventory_item_ids = "
-      "the #ids of EVERY Mixers & Garnishes item that genuinely satisfies "
+      "the #ids of EVERY item listed under Ingredients that genuinely satisfies "
       "that ingredient — link all equivalents, not just one (e.g. both a "
       "demerara and a white sugar for \"sugar\", both lemon and lime for a "
       "\"citrus garnish\"). Use an empty array when nothing matches. Do not "
@@ -470,7 +470,7 @@
       "or rinse/wash (the base spirit, vermouths, liqueurs, absinthe rinse, "
       "etc.) — keyed by that line's ingredient index. Do NOT include entries "
       "for juices, syrups, or garnishes — nor for dashed bitters: bitters "
-      "are stocked under Mixers & Garnishes and belong in ingredient_links "
+      "are stocked under Ingredients and belong in ingredient_links "
       "even though they contain alcohol. A line gets a spirit_links entry "
       "OR non-empty inventory_item_ids, never both. "
       "spirit_id = set ONLY when the ingredient line itself names a "

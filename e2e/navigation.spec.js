@@ -164,7 +164,7 @@ const ingredientLinks = {
   'a bottle chip': [page => page.getByRole('button', { name: `${TAG} Rye` }), /^\/bar\/spirits\/\d+$/],
   'a category chip': [page => page.getByRole('button', { name: 'Whiskey', exact: true }),
     /^\/bar\/spirits\?category=whiskey$/],
-  'a mixer line': [page => page.getByText(`1 oz ${TAG.toLowerCase()} syrup`), /^\/bar\/inventory\?highlight=\d+$/],
+  'an ingredient line': [page => page.getByText(`1 oz ${TAG.toLowerCase()} syrup`), /^\/bar\/inventory\?highlight=\d+$/],
 };
 
 const recipeOpen = page => expect(page.getByText(`2 oz rye`)).toBeVisible();

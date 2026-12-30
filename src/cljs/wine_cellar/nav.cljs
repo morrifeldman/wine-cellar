@@ -131,8 +131,8 @@
                  (seq subcategory) (assoc :subcategory subcategory))))
 
 (defn go-bar-inventory-items!
-  "Show the Mixers tab with the given items marked, so an ingredient's stock can
-   be corrected where it lives."
+  "Show the Ingredients tab with the given items marked, so an ingredient's stock
+   can be corrected where it lives."
   [ids]
   (push-state! ::bar-inventory
                nil
@@ -217,8 +217,8 @@
                  (rf/set-query-params (current-location) #(dissoc % param))))
 
 (defn forget-bar-highlight!
-  "Drop the Mixers highlight from the URL once the item it pointed at has been
-   acted on — the trail has been followed, so Back shouldn't light it up again."
+  "Drop the Ingredients highlight from the URL once the item it pointed at has
+   been acted on — the trail has been followed, so Back shouldn't light it up again."
   []
   (forget-modal! :highlight))
 

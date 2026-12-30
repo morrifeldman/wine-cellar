@@ -58,7 +58,7 @@
        (str/join " ")))
 
 (defn- linked-inventory-items
-  "Mixers & Garnishes items an ingredient line points at: its explicit links
+  "Ingredients tab items an ingredient line points at: its explicit links
    when it has them, otherwise a name match (\"fresh lime juice\" finds the
    \"lime juice\" item)."
   [inventory-items {:keys [name inventory_item_ids]}]
@@ -69,7 +69,7 @@
       (filterv #(matching/name-matches? (:name %) name) inventory-items))))
 
 (defn- view-inventory-from-recipe!
-  "Go to the Mixers tab to stock an ingredient, with the items it points at
+  "Go to the Ingredients tab to stock an ingredient, with the items it points at
    highlighted. When it points at none, leaves the add form prefilled with the
    ingredient's name so the missing item can be created on the spot — that
    prefill is a one-shot the URL has no business carrying."
@@ -218,8 +218,8 @@
 
 (defn- ingredient-link-chips
   "Chips for the inventory items an ingredient is linked to, colored and iconed
-   by the item's category to match the Mixers & Garnishes page. Dimmed with an
-   \"out of stock\" suffix when not on hand. Clicking one opens that page with
+   by the item's category to match the Ingredients tab. Dimmed with an
+   \"out of stock\" suffix when not on hand. Clicking one opens that tab with
    the item highlighted, so stock can be corrected there. Dangling ids (item
    since deleted) are skipped."
   [app-state inventory-items ingredient]
@@ -387,7 +387,7 @@
           [box
            {:component "span"
             :sx {:color color :fontWeight 600 :mr 0.75 :ml -2}} glyph]
-          ;; A non-spirit line is a Mixers & Garnishes item, so tapping it
+          ;; A non-spirit line is an Ingredients tab item, so tapping it
           ;; goes there to fix what's in stock. Spirit lines have their own
           ;; chips into the Spirits tab just below.
           (if spirit

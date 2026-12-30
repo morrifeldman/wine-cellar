@@ -182,7 +182,7 @@
    :have            — on hand (a linked/named inventory item we have);
    :missing-garnish — a garnish-category item we don't have (never blocks);
    :missing         — a non-garnish item we don't have, including ingredients
-                      not present in the Mixers & Garnishes inventory at all.
+                      not present on the Ingredients tab at all.
    Spirit-named ingredients reflect whether any owned bottle of that category is
    on hand."
   [spirits inventory-items {:keys [name garnish inventory_item_ids]}]
@@ -217,8 +217,8 @@
                         (or garnish (= "garnish" (:category item)))
                         :missing-garnish
                         :else :missing)
-                  ;; Not in the Mixers & Garnishes inventory — don't assume
-                  ;; available; flag as missing so it can be added/stocked.
+                  ;; Not on the Ingredients tab — don't assume available;
+                  ;; flag as missing so it can be added/stocked.
                   miss))))
 
 (defn spec-satisfied?
@@ -240,11 +240,11 @@
 (defn recipe-match-report
   "Makeability report for a recipe given current inventory:
    {:makeable? bool
-    :missing [labels]            — unsatisfied spirit lines + missing mixers
+    :missing [labels]            — unsatisfied spirit lines + missing ingredients
     :missing-garnishes [names]   — soft; never blocks
     :ingredient-status {name→status}}.
    Lines with an embedded :spirit spec are gated by bottles-for-spec; other
-   lines drive the mixer/garnish checks. Garnishes never block."
+   lines drive the ingredient/garnish checks. Garnishes never block."
   [recipe spirits inventory-items]
   (let [pairs (map (fn [{:keys [spirit] :as ing}]
                      [ing
@@ -259,22 +259,22 @@
                             (remove str/blank?)
                             distinct
                             vec)
-        mixer-missing (->> pairs
-                           (filter (fn [[ing status]]
-                                     (and (not (:spirit ing))
-                                          (= status :missing))))
-                           (map (comp :name first))
-                           (remove str/blank?)
-                           distinct
-                           vec)
+        ingredient-missing (->> pairs
+                                (filter (fn [[ing status]]
+                                          (and (not (:spirit ing))
+                                               (= status :missing))))
+                                (map (comp :name first))
+                                (remove str/blank?)
+                                distinct
+                                vec)
         missing-garnishes (->> pairs
                                (filter #(= :missing-garnish (second %)))
                                (map (comp :name first))
                                (remove str/blank?)
                                distinct
                                vec)]
-    {:makeable? (and (empty? spirit-missing) (empty? mixer-missing))
-     :missing (vec (concat spirit-missing mixer-missing))
+    {:makeable? (and (empty? spirit-missing) (empty? ingredient-missing))
+     :missing (vec (concat spirit-missing ingredient-missing))
      :missing-garnishes missing-garnishes
      :ingredient-status
      (into {} (map (fn [[ing status]] [(:name ing) status])) pairs)}))

@@ -140,7 +140,7 @@
 (s/def ::search-text (s/nilable string?))
 
 ;; Bar specs
-;; Spirits and the mixer shelf each have their own category vocabulary.
+;; Spirits and the ingredient shelf each have their own category vocabulary.
 (s/def :wine-cellar.specs.spirit/category (set common/spirit-categories))
 (s/def :wine-cellar.specs.bar-item/category
   (set common/bar-inventory-categories))
