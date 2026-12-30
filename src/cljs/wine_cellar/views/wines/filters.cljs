@@ -24,6 +24,7 @@
     [reagent-mui.icons.expand-less :refer [expand-less]]
     [reagent-mui.icons.history :refer [history]]
     [reagent-mui.icons.move-up :refer [move-up]]
+    [reagent-mui.icons.wine-bar :refer [wine-bar]]
     [reagent-mui.icons.restart-alt :refer [restart-alt]]
     [reagent-mui.material.checkbox :refer [checkbox]]
     [reagent-mui.material.form-control-label :refer [form-control-label]]
@@ -342,6 +343,7 @@
                             :tasting-window nil
                             :verification nil
                             :out-of-cellar? false
+                            :bottle-open? false
                             :columns #{}}
                   :sort app-state-core/default-sort)}
      [restart-alt {:fontSize "small"}]]]])
@@ -355,26 +357,34 @@
     icon]])
 
 (defn- filter-actions
-  "The icons beside the sort controls: history, out of cellar, clear, expand."
+  "The icons beside the sort controls: history, out of cellar, open
+   Coravin bottles, clear, expand."
   [app-state]
   (let [state (app-state-core/slice app-state
                                     [:show-out-of-stock? :show-filters? :wines])
         history? (:show-out-of-stock? state)
-        out? @(r/cursor app-state [:filters :out-of-cellar?])]
+        out? @(r/cursor app-state [:filters :out-of-cellar?])
+        open? @(r/cursor app-state [:filters :bottle-open?])]
     [box {:sx {:ml "auto" :display "flex" :alignItems "center" :gap 0.5}}
      [list-toggle
       {:on? history?
        :title (if history? "Show In Cellar Only" "Show All History")
        :on-click #(swap! app-state update :show-out-of-stock? not)}
       [history {:fontSize "small"}]]
-     ;; Nothing to show while every bottle is in the cellar, but kept
-     ;; while on: drinking the last one out mustn't strand the filter.
+     ;; Each of these two is hidden while it would show nothing, but kept
+     ;; while on: finishing the last bottle mustn't strand the filter.
      (when (or out? (some #(pos? (common/out-count %)) (:wines state)))
        [list-toggle
         {:on? out?
          :title (if out? "Show All Wines" "Show Out of Cellar Only")
          :on-click #(swap! app-state update-in [:filters :out-of-cellar?] not)}
-        [move-up {:fontSize "small"}]]) [clear-filters-btn app-state]
+        [move-up {:fontSize "small"}]])
+     (when (or open? (some common/bottle-open? (:wines state)))
+       [list-toggle
+        {:on? open?
+         :title (if open? "Show All Wines" "Show Open Coravin Bottles Only")
+         :on-click #(swap! app-state update-in [:filters :bottle-open?] not)}
+        [wine-bar {:fontSize "small"}]]) [clear-filters-btn app-state]
      [icon-button
       {:onClick #(swap! app-state update :show-filters? not)
        :size "small"

@@ -78,7 +78,8 @@
    ready to drink\" rather than \"3 wines (filtered)\"."
   [{:keys [filters show-out-of-stock?]} wine-count checked?]
   (let [{:keys [search country region styles style varieties variety price-range
-                tasting-window verification columns out-of-cellar?]}
+                tasting-window verification columns out-of-cellar?
+                bottle-open?]}
         filters
         search (some-> search
                        string/trim
@@ -104,6 +105,7 @@
                    (str (if (= 1 (count columns)) "column " "columns ")
                         (string/join ", " (sort columns))))
                  (when out-of-cellar? "out of the cellar")
+                 (when bottle-open? "open with Coravin")
                  (when show-out-of-stock? "incl. finished bottles")]]
     (string/join " · "
                  (cons (string/join " " (cons wine-count (remove nil? kinds)))

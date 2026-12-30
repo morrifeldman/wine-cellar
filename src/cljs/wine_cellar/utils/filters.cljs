@@ -140,7 +140,8 @@
   "True when any wine filter is set to a non-default value."
   [state]
   (let [{:keys [search country region styles style varieties variety
-                tasting-window price-range verification columns out-of-cellar?]}
+                tasting-window price-range verification columns out-of-cellar?
+                bottle-open?]}
         (:filters state)]
     (boolean (or (seq search)
                  country
@@ -153,13 +154,15 @@
                  tasting-window
                  verification
                  out-of-cellar?
+                 bottle-open?
                  (seq columns)))))
 
 ;; Main filtering and sorting function
 (defn- compute-filtered-sorted-wines
   [{:keys [wines filters sort show-out-of-stock?]}]
   (let [{:keys [search country region styles style varieties variety
-                tasting-window price-range verification columns out-of-cellar?]}
+                tasting-window price-range verification columns out-of-cellar?
+                bottle-open?]}
         filters
         style-values (cond (sequential? styles) styles
                            (some? style) [style]
@@ -182,6 +185,7 @@
       (filter #(matches-verification-status? % verification) w)
       (filter #(matches-columns? % columns) w)
       (if out-of-cellar? (filter #(pos? (common/out-count %)) w) w)
+      (if bottle-open? (filter common/bottle-open? w) w)
       ;; Apply sorting
       (apply-sorting w field direction)
       (vec w))))

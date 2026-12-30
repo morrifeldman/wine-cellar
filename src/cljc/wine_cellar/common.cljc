@@ -370,11 +370,15 @@
 
 (defn out-count [wine] (or (:out_quantity wine) 0))
 
+(defn bottle-open?
+  "True while a Coravin-poured bottle is open."
+  [wine]
+  (some? (:open_bottle_opened_at wine)))
+
 (defn cellar-count
   "Sealed bottles still in the cellar: stock less the open bottle and those
    taken out of it."
   [wine]
-  (max 0
-       (- (or (:quantity wine) 0)
-          (if (:open_bottle_opened_at wine) 1 0)
-          (out-count wine))))
+  (max
+   0
+   (- (or (:quantity wine) 0) (if (bottle-open? wine) 1 0) (out-count wine))))

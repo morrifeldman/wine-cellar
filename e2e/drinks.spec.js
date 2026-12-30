@@ -134,3 +134,23 @@ test("a card's out-of-cellar icon offers to put bottles back", async ({ page }) 
   await expect(card).toBeVisible();
   await expect(page).toHaveURL('/');
 });
+
+test('the list can show only wines with a Coravin bottle open', async ({ page }) => {
+  repl(`(let [create #(wine-cellar.db.api/create-wine
+    {:name % :producer "Domaine E2E" :country "France"
+     :region "Loire" :style "White" :quantity 2})]
+    (create "${NAME} Sealed")
+    (wine-cellar.db.api/coravin-pour (:id (create "${NAME} Open")) 2))`);
+  await page.context().addCookies([
+    { name: 'auth-token', value: getAuthToken(), domain: 'localhost', path: '/' }]);
+  await page.goto('/');
+  const card = name => page.locator('.MuiPaper-root', { hasText: `${NAME} ${name}` });
+  await expect(card('Sealed')).toBeVisible();
+
+  await page.getByLabel('Show Open Coravin Bottles Only').click();
+  await expect(card('Sealed')).toBeHidden();
+  await expect(card('Open')).toBeVisible();
+
+  await page.getByLabel('Show All Wines').click();
+  await expect(card('Sealed')).toBeVisible();
+});
