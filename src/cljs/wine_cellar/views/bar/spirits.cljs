@@ -70,11 +70,15 @@
       (unique-spirit-values :subcategory)))
 
 (defn- spirit-create-form
-  "Scan-first creation: capture label, analyze with AI, create spirit with all fields."
+  "Scan-first creation: capture label, analyze with AI, create spirit with all fields.
+   A recipe ingredient with no bottle here leaves :new-spirit to start from, and
+   then the form opens on the typed fields instead of the camera."
   [app-state]
   (r/with-let
-   [show-camera? (r/atom true) label-image (r/atom nil) name-val (r/atom "")
-    category-val (r/atom "") submitting? (r/atom false)]
+   [prefill @(r/cursor app-state [:bar :new-spirit]) show-camera?
+    (r/atom (empty? prefill)) label-image (r/atom nil) name-val
+    (r/atom (:name prefill "")) category-val (r/atom (:category prefill ""))
+    submitting? (r/atom false)]
    [paper {:elevation 0 :sx {:p 2 :mb 2 :bgcolor "transparent"}}
     (when @show-camera?
       [camera-capture
@@ -146,8 +150,15 @@
            (.preventDefault e)
            (when (and (seq @name-val) (seq @category-val) (not @submitting?))
              (reset! submitting? true)
-             (-> (api/create-spirit app-state
-                                    {:name @name-val :category @category-val})
+             (-> (api/create-spirit
+                  app-state
+                  (cond-> {:name @name-val :category @category-val}
+                    ;; The recipe asked for this style, so
+                    ;; without it the new bottle wouldn't
+                    ;; count for the recipe.
+                    (and (:subcategory prefill)
+                         (= @category-val (:category prefill)))
+                    (assoc :subcategory (:subcategory prefill))))
                  (.then
                   (fn [created]
                     (reset! submitting? false)
@@ -192,9 +203,14 @@
           {:variant "outlined"
            :size "small"
            :on-click
-           #(do (swap! app-state assoc-in [:bar :show-spirit-form?] false)
-                (swap! app-state assoc-in [:bar :new-spirit] {}))}
-          "Cancel"]]]])]))
+           #(swap! app-state assoc-in [:bar :show-spirit-form?] false)}
+          "Cancel"]]]])]
+   ;; Leaving the tab ends the add, so the form doesn't reappear with a
+   ;; recipe's leftovers on the next visit.
+   (finally (swap! app-state update
+              :bar assoc
+              :show-spirit-form? false
+              :new-spirit {}))))
 
 (defn- spirit-detail
   "Inline-edit detail view for a spirit."

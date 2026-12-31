@@ -11,7 +11,7 @@
    ingredient says so (extraction saw the source text, so its flag is
    higher-confidence than a re-link's). A spec in a grab-bag category
    (liqueur/other) with neither subcategory nor spirit_id is discarded — such
-   a spec is unsatisfiable by construction (bottles-for-spec never matches
+   a spec is unsatisfiable by construction (bottles-for-line never matches
    it), so it could only block makeability; the model sometimes emits one for
    dashed bitters despite the prompt."
   [ingredients {:keys [ingredient_links spirit_links]}]

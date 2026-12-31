@@ -8,9 +8,9 @@
             [wine-cellar.theme :as theme]))
 
 (defn summary-card
-  "Title, a dot-separated meta line, then an optional muted blurb clipped to
-  blurb-lines. dim? fades the card for things used up."
-  [{:keys [title meta blurb blurb-lines italic-blurb? dim? on-click]
+  "Title, a dot-separated meta line, an optional amber alert line, then an
+  optional muted blurb clipped to blurb-lines. dim? fades the card for things used up."
+  [{:keys [title meta alert blurb blurb-lines italic-blurb? dim? on-click]
     :or {blurb-lines 2}}]
   [paper
    {:elevation (if dim? 0 1)
@@ -23,6 +23,9 @@
    (when (seq meta)
      [typography {:variant "body2" :sx {:color "text.secondary" :mt 0.25}}
       meta])
+   (when (seq alert)
+     [typography
+      {:variant "body2" :sx {:color (theme/tint :amber 0.95) :mt 0.25}} alert])
    (when (seq blurb)
      [typography
       {:variant "body2"

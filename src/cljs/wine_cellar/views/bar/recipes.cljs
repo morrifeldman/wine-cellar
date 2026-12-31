@@ -82,6 +82,24 @@
          :category (if (:garnish ingredient) "garnish" "other")}))
     (nav/go-bar-inventory-items! ids)))
 
+(defn- add-ingredient-from-recipe!
+  "Open the add form for a recipe line that has no entry in the bar, filled in
+   with what the line says about it. Spirits go to the Spirits tab, everything
+   else to the Ingredients tab."
+  [app-state inventory-items {:keys [name spirit] :as ingredient}]
+  (if-let [category (if spirit
+                      (some-> (:category spirit)
+                              str/lower-case)
+                      (matching/ingredient-spirit-category name))]
+    (do (swap! app-state update
+          :bar assoc
+          :new-spirit {:name (str/trim (or name ""))
+                       :category category
+                       :subcategory (:subcategory spirit)}
+          :show-spirit-form? true)
+        (nav/go-bar-spirits!))
+    (view-inventory-from-recipe! app-state inventory-items ingredient)))
+
 (defn- make-row
   "Ingredient row in the form's draft: a stable identity for its React key,
    and the ingredient itself, which keeps keys like :spirit and
@@ -208,6 +226,7 @@
   [status]
   (case status
     :missing {:glyph "✗" :color (theme/tint :amber 0.95)}
+    (:absent :absent-garnish) {:glyph "+" :color (theme/tint :amber 0.95)}
     :missing-garnish {:glyph "~" :color "text.secondary"}
     {:glyph "✓" :color (theme/tint :green 0.85)}))
 
@@ -313,7 +332,7 @@
 
 (defn- spirit-bottle-chips
   "Bottle chips for an ingredient's spirit spec, from precomputed
-   bottles-for-spec tiers. A named bottle (:spirit_id) shows alone, even when
+   bottles-for-line tiers. A named bottle (:spirit_id) shows alone, even when
    out of stock; otherwise owned category/subcategory matches show. No
    cross-subcategory substitutes — the category chip is the browse path.
    Bottles the recipe text itself recommends (the spec's
@@ -354,7 +373,7 @@
 (defn- spirit-category-chip
   "Clickable taxonomy chip (e.g. \"Dry Gin\") that opens the Spirits tab
    filtered to that category/subcategory. When nothing matching the spec is
-   owned (per the bottles-for-spec tiers), opens the whole category instead so
+   owned (per the bottles-for-line tiers), opens the whole category instead so
    the user can browse it and judge substitutions themselves."
   [{:keys [category subcategory]} {:keys [exact sub]}]
   (let [owned? (fn [b] (pos? (or (:quantity b) 1)))
@@ -379,18 +398,34 @@
   [box {:component "ul" :sx {:mt 0 :mb 0 :pl 2.5 :listStyleType "none"}}
    (map-indexed
     (fn [idx {:keys [amount unit name spirit] :as ingredient}]
-      (let [{:keys [glyph color]} (ingredient-mark (get statuses name))
+      (let [status (get statuses name)
+            absent? (contains? #{:absent :absent-garnish} status)
+            {:keys [glyph color]} (ingredient-mark status)
             text (str/join " " (filter seq [amount unit name]))]
         ^{:key idx}
         [:li
-         [typography {:variant "body2"}
+         [typography
+          {:variant "body2"
+           :title (when absent? "Add to bar")
+           :sx (when absent? {:cursor "pointer"})
+           :on-click (when absent?
+                       #(add-ingredient-from-recipe! app-state
+                                                     inventory-items
+                                                     ingredient))}
           [box
            {:component "span"
-            :sx {:color color :fontWeight 600 :mr 0.75 :ml -2}} glyph]
+            :sx {:color color
+                 :fontWeight 600
+                 ;; one width for every mark, so the names line up
+                 :display "inline-block"
+                 :width "1em"
+                 :mr 0.75
+                 :ml -2}} glyph]
           ;; A non-spirit line is an Ingredients tab item, so tapping it
           ;; goes there to fix what's in stock. Spirit lines have their own
-          ;; chips into the Spirits tab just below.
-          (if spirit
+          ;; chips into the Spirits tab just below. A line with no entry in
+          ;; the bar is tappable as a whole, + included, to add one.
+          (if (or spirit absent?)
             text
             [box
              {:component "span"
@@ -402,7 +437,7 @@
                                                       inventory-items
                                                       ingredient)} text])]
          (if spirit
-           (let [tiers (matching/bottles-for-spec spirits spirit)]
+           (let [tiers (matching/bottles-for-line spirits ingredient)]
              [box
               {:sx {:display "flex"
                     :flexWrap "wrap"
@@ -463,18 +498,26 @@
                :sx {:color "text.secondary" :fontStyle "italic"}}
               "+ Add tags"])])))))
 
+(defn- not-in-bar-label [absent] (str "Not in bar: " (str/join ", " absent)))
+
 (defn- makeable-badge
-  "Green 'Ready to make' / amber 'Missing: …' chip from a match report, with a
-   soft garnish note appended when otherwise makeable."
-  [{:keys [makeable? missing missing-garnishes]}]
+  "Green 'Ready to make' / amber 'Out of stock: … · Not in bar: …' chip from a
+   match report, with a soft garnish note appended when otherwise makeable."
+  [{:keys [makeable? missing absent missing-garnishes]}]
   [box
    {:sx
     {:display "inline-flex" :alignItems "center" :flexWrap "wrap" :gap 0.75}}
    [chip
-    {:label
-     (if makeable? "Ready to make" (str "Missing: " (str/join ", " missing)))
+    {:label (if makeable?
+              "Ready to make"
+              (join-meta [(when (seq missing)
+                            (str "Out of stock: " (str/join ", " missing)))
+                          (when (seq absent) (not-in-bar-label absent))]))
      :size "small"
-     :sx {:height 28
+     ;; both lists together can outgrow a phone's width, so the chip wraps
+     :sx {:height "auto"
+          :minHeight 28
+          "& .MuiChip-label" {:whiteSpace "normal" :py 0.25}
           :letterSpacing "0.02em"
           :bgcolor (theme/tint (if makeable? :green :amber) 0.15)
           :color (if makeable? "rgba(174,213,129,0.95)" "rgba(255,183,77,0.95)")
@@ -617,11 +660,13 @@
        "Edit"]]]))
 
 (defn- recipe-card
-  [recipe]
+  "`absent` names the ingredients to call out as having no entry in the bar."
+  [recipe absent]
   [summary-card
    {:title (:name recipe)
     :meta (join-meta (cons (when-let [r (:rating recipe)] (str "★ " (/ r 2)))
                            (:tags recipe)))
+    :alert (when (seq absent) (not-in-bar-label absent))
     :blurb (or (:caption recipe) (:description recipe))
     :on-click #(nav/go-bar-recipe! (:id recipe))}])
 
@@ -744,21 +789,25 @@
          :on-click #(reset! selected-tags #{})} "clear"])]))
 
 (defn- makeable-filter-chip
-  "Single three-state makeability toggle: clicking cycles
-   All recipes (neutral) → Makeable (green) → Missing (orange) → back."
+  "Single four-state makeability toggle: clicking cycles
+   All recipes (neutral) → Makeable (green) → Missing (orange) → Not in bar
+   (orange) → back. Missing is anything you can't make now; Not in bar narrows
+   that to recipes calling for something with no entry at all."
   [makeable-filter]
   (let [mode @makeable-filter
         active? (some? mode)
         [label rgb] (case mode
                       :makeable ["Makeable" "139,195,74"]
                       :missing ["Missing" "255,167,38"]
+                      :absent ["Not in bar" "255,167,38"]
                       ["All recipes" "232,195,200"])]
     [chip
      {:label label
       :size "small"
       :clickable true
       :on-click
-      #(swap! makeable-filter {nil :makeable :makeable :missing :missing nil})
+      #(swap! makeable-filter
+         {nil :makeable :makeable :missing :missing :absent :absent nil})
       :sx (merge {:height 28 :letterSpacing "0.02em" :mb 1.5}
                  (theme/chip-sx rgb {:selected? active?}))}]))
 
@@ -955,6 +1004,18 @@
                  (sort-by (fn [item] [(get cat-order (:category item) 99)
                                       (normalize-text (:name item))])))
             mk @makeable-filter
+            absent-by-id (when (= mk :absent)
+                           (into {}
+                                 (map (juxt :id
+                                            #(:absent
+                                              (matching/recipe-match-report
+                                               %
+                                               spirits
+                                               inventory-items))))
+                                 recipes))
+            ;; Stocking an open recipe's last ingredient shouldn't make it
+            ;; vanish from under you, so it stays whatever the chip says.
+            viewing? #(= (:id %) viewing-id)
             filtered
             (cond->> recipes
               (seq term) (filter #(str/includes? (normalize-text
@@ -968,9 +1029,16 @@
               (seq sel-ingredients)
               (filter #(every? (get item-index (:id %) #{}) sel-ingredients))
               (= mk :makeable)
-              (filter #(matching/recipe-makeable? % spirits inventory-items))
-              (= mk :missing)
-              (remove #(matching/recipe-makeable? % spirits inventory-items))
+              (filter #(or
+                        (viewing? %)
+                        (matching/recipe-makeable? % spirits inventory-items)))
+              (= mk :missing) (filter #(or (viewing? %)
+                                           (not (matching/recipe-makeable?
+                                                 %
+                                                 spirits
+                                                 inventory-items))))
+              (= mk :absent) (filter #(or (viewing? %)
+                                          (seq (get absent-by-id (:id %)))))
               :always (sort-by (juxt #(if (:rating %) 0 1)
                                      #(- (or (:rating %) 0)))))]
         [box (when show-form? [recipe-form app-state])
@@ -1024,11 +1092,11 @@
          (if (empty? recipes)
            [empty-state "No recipes yet. Save your first cocktail!"]
            (for [recipe filtered]
-             (with-meta (cond (= (:id recipe) editing-id) [recipe-form
-                                                           app-state]
-                              (= (:id recipe) viewing-id) [recipe-display
-                                                           app-state recipe]
-                              :else [recipe-card recipe])
-                        {:key (:id recipe)})))
+             (with-meta
+               (cond (= (:id recipe) editing-id) [recipe-form app-state]
+                     (= (:id recipe) viewing-id) [recipe-display app-state
+                                                  recipe]
+                     :else [recipe-card recipe (get absent-by-id (:id recipe))])
+               {:key (:id recipe)})))
          (when (and (seq recipes) (not show-form?))
            [refresh-all-bar app-state])]))))

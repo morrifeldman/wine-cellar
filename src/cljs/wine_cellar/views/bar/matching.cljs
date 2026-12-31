@@ -101,30 +101,6 @@
          (not (specific-categories (str/lower-case category)))
          (same-subcategory? (:subcategory spirit) subcategory))))
 
-(defn- named-bottle
-  "The spirit a spec links by :spirit_id, or nil when unset or dangling."
-  [spirits {:keys [spirit_id]}]
-  (when spirit_id (some #(when (= (:id %) spirit_id) %) spirits)))
-
-(defn bottles-for-spec
-  "Bottles for an ingredient's spirit spec, in precedence tiers:
-   :exact = the spirit whose :id = the spec's :spirit_id (the precise product
-            link, surfaced even when out of stock so the link is never hidden);
-   :sub   = owned (quantity>0) bottles the spec covers by category.
-   No cross-subcategory substitutes are offered: subcategories are often
-   different ingredients that share a category (sweet vs dry vermouth), not
-   interchangeable styles — the category chip is the browse-and-judge path.
-   When the spec names a specific bottle, only that bottle is returned. When
-   no specific bottle is named, the category/subcategory IS the spec."
-  [spirits spec]
-  (if-let [named (named-bottle spirits spec)]
-    {:exact [named] :sub []}
-    {:exact []
-     :sub (filterv #(and (spec-covers? spec %) (pos? (or (:quantity %) 1)))
-                   spirits)}))
-
-;; --- Makeability ("can I make this?") ---
-
 (defn name-matches?
   "True when the inventory item name appears as a whole-word substring of the
    ingredient name (both accent-normalized and lowercased), so item \"lime
@@ -139,6 +115,36 @@
                                                          "\\\\$0")
                                             "\\b"))
                            ing)))))
+
+(defn- named-bottle
+  "The spirit a recipe line links by :spirit_id, or nil. When that entry has
+   since been deleted, a spirit whose name the line spells out stands in, so
+   adding the bottle again is enough to reconnect it."
+  [spirits {:keys [name] {:keys [spirit_id]} :spirit}]
+  (when spirit_id
+    (or (some #(when (= (:id %) spirit_id) %) spirits)
+        (some #(when (name-matches? (:name %) name) %) spirits))))
+
+(defn- in-stock? [spirit] (pos? (or (:quantity spirit) 1)))
+
+(defn bottles-for-line
+  "Bottles for a recipe line's spirit spec, in precedence tiers:
+   :exact = the one bottle the line names (the precise product link, surfaced
+            even when out of stock so the link is never hidden);
+   :sub   = owned (quantity>0) bottles the spec covers by category.
+   No cross-subcategory substitutes are offered: subcategories are often
+   different ingredients that share a category (sweet vs dry vermouth), not
+   interchangeable styles — the category chip is the browse-and-judge path.
+   When the line names a specific bottle, only that bottle is returned, and
+   nothing when it has no entry. When no specific bottle is named, the
+   category/subcategory IS the spec."
+  [spirits {:keys [spirit] :as line}]
+  (if (:spirit_id spirit)
+    {:exact (into [] (keep identity) [(named-bottle spirits line)]) :sub []}
+    {:exact []
+     :sub (filterv #(and (spec-covers? spirit %) (in-stock? %)) spirits)}))
+
+;; --- Makeability ("can I make this?") ---
 
 (defn recipe-item-index
   "Map recipe-id → set of inventory-item ids the recipe uses, for the
@@ -177,57 +183,62 @@
                      (fn [r] (into #{} (mapcat line-ids) (:ingredients r)))))
           recipes)))
 
-(defn ingredient-status
-  "Per-line status for a recipe ingredient, for display marks:
-   :have            — on hand (a linked/named inventory item we have);
-   :missing-garnish — a garnish-category item we don't have (never blocks);
-   :missing         — a non-garnish item we don't have, including ingredients
-                      not present on the Ingredients tab at all.
-   Spirit-named ingredients reflect whether any owned bottle of that category is
-   on hand."
+(defn- stock-status
+  "Status of a line given every entry that would serve it: :have when any is on
+   hand, :missing when all have run out, :absent when there are none."
+  [on-hand? entries]
+  (cond (empty? entries) :absent
+        (some on-hand? entries) :have
+        :else :missing))
+
+(defn- spirit-line-status
+  [spirits {:keys [spirit] :as line}]
+  (stock-status in-stock?
+                (if (:spirit_id spirit)
+                  (:exact (bottles-for-line spirits line))
+                  (filter #(spec-covers? spirit %) spirits))))
+
+(defn- inventory-line-status
+  "Status of a line with no spirit spec. Spirit-named ingredients reflect
+   whether any owned bottle of that category is on hand."
   [spirits inventory-items {:keys [name garnish inventory_item_ids]}]
-  (let [n (or (normalize-text name) "")
-        id-set (set inventory_item_ids)
+  (let [id-set (set inventory_item_ids)
+        category (ingredient-spirit-category name)
+        ;; Prefer the precise id links (they survive renames and fuzzy
+        ;; wording); one linked item on hand is enough. Fall back to the
+        ;; name scan for un-linked ingredients and for links whose items
+        ;; have all been deleted.
+        items (delay (or (seq (filter #(id-set (:id %)) inventory-items))
+                         (take 1
+                               (filter #(name-matches? (:name %) name)
+                                       inventory-items))))
+        status (cond (str/blank? name) :have
+                     category (stock-status in-stock?
+                                            (filter #(= (:category %) category)
+                                                    spirits))
+                     :else (stock-status :have_it @items))
         ;; Recipe-side garnish role: a missing garnish never blocks, no
         ;; matter how the linked inventory item is categorized (a lemon
         ;; twist links to the "fruit" lemon, not a "garnish" item).
-        miss (if garnish :missing-garnish :missing)]
-    (cond (str/blank? n) :have
-          (ingredient-spirit-category name)
-          (let [cat (ingredient-spirit-category name)]
-            (if (some #(and (= (:category %) cat) (pos? (or (:quantity %) 1)))
-                      spirits)
-              :have
-              miss))
-          ;; Prefer the precise id links (survive renames/fuzzy wording),
-          ;; with
-          ;; OR semantics — on hand if ANY linked item is. Fall back to the
-          ;; name-substring scan for un-linked ingredients.
-          (seq id-set) (let [linked (filter #(id-set (:id %)) inventory-items)]
-                         (cond (empty? linked) :have ; all links dangling —
-                                                     ; assume available
-                               (some :have_it linked) :have
-                               (or garnish
-                                   (every? #(= "garnish" (:category %)) linked))
-                               :missing-garnish
-                               :else :missing))
-          :else (if-let [item (some #(when (name-matches? (:name %) name) %)
-                                    inventory-items)]
-                  (cond (:have_it item) :have
-                        (or garnish (= "garnish" (:category item)))
-                        :missing-garnish
-                        :else :missing)
-                  ;; Not on the Ingredients tab — don't assume available;
-                  ;; flag as missing so it can be added/stocked.
-                  miss))))
+        garnish? (or garnish
+                     (and (= status :missing)
+                          (not category)
+                          (every? #(= "garnish" (:category %)) @items)))]
+    (if garnish?
+      (get {:missing :missing-garnish :absent :absent-garnish} status status)
+      status)))
 
-(defn spec-satisfied?
-  "True when a spirit spec has an owned :exact or :sub bottle. An out-of-stock
-  named bottle does NOT satisfy — you can't pour from an empty bottle, and we
-  don't silently substitute."
-  [spirits spec]
-  (let [{:keys [exact sub]} (bottles-for-spec spirits spec)]
-    (boolean (or (some #(pos? (or (:quantity %) 1)) exact) (seq sub)))))
+(defn ingredient-status
+  "Per-line status for a recipe ingredient, for display marks:
+   :have            — on hand;
+   :missing         — has an entry in the bar, but it's out of stock;
+   :absent          — has no entry in the bar at all;
+   :missing-garnish, :absent-garnish — the same for a garnish, which never
+                      blocks."
+  [spirits inventory-items line]
+  (if (:spirit line)
+    (spirit-line-status spirits line)
+    (inventory-line-status spirits inventory-items line)))
 
 (defn- spec-label
   "Display label for a spirit line's requirement: the line's own wording, else
@@ -240,42 +251,30 @@
 (defn recipe-match-report
   "Makeability report for a recipe given current inventory:
    {:makeable? bool
-    :missing [labels]            — unsatisfied spirit lines + missing ingredients
-    :missing-garnishes [names]   — soft; never blocks
-    :ingredient-status {name→status}}.
-   Lines with an embedded :spirit spec are gated by bottles-for-spec; other
-   lines drive the ingredient/garnish checks. Garnishes never block."
+    :missing [labels]            — out of stock
+    :absent [labels]             — no entry in the bar at all
+    :missing-garnishes [labels]  — either of those; soft, never blocks
+    :ingredient-status {name→status}}."
   [recipe spirits inventory-items]
-  (let [pairs (map (fn [{:keys [spirit] :as ing}]
-                     [ing
-                      (if spirit
-                        (if (spec-satisfied? spirits spirit) :have :missing)
-                        (ingredient-status spirits inventory-items ing))])
-                   (:ingredients recipe))
-        spirit-missing (->> pairs
-                            (filter (fn [[ing status]]
-                                      (and (:spirit ing) (= status :missing))))
-                            (map (comp spec-label first))
-                            (remove str/blank?)
-                            distinct
-                            vec)
-        ingredient-missing (->> pairs
-                                (filter (fn [[ing status]]
-                                          (and (not (:spirit ing))
-                                               (= status :missing))))
-                                (map (comp :name first))
-                                (remove str/blank?)
-                                distinct
-                                vec)
-        missing-garnishes (->> pairs
-                               (filter #(= :missing-garnish (second %)))
-                               (map (comp :name first))
-                               (remove str/blank?)
-                               distinct
-                               vec)]
-    {:makeable? (and (empty? spirit-missing) (empty? ingredient-missing))
-     :missing (vec (concat spirit-missing ingredient-missing))
-     :missing-garnishes missing-garnishes
+  (let [pairs (mapv (juxt identity
+                          #(ingredient-status spirits inventory-items %))
+                    (:ingredients recipe))
+        ;; Spirits first: they're what decides whether a drink is worth
+        ;; shopping for.
+        ordered (sort-by #(if (:spirit (first %)) 0 1) pairs)
+        labels (fn [statuses]
+                 (into []
+                       (comp (filter (comp statuses second))
+                             (map (comp spec-label first))
+                             (remove str/blank?)
+                             (distinct))
+                       ordered))
+        missing (labels #{:missing})
+        absent (labels #{:absent})]
+    {:makeable? (and (empty? missing) (empty? absent))
+     :missing missing
+     :absent absent
+     :missing-garnishes (labels #{:missing-garnish :absent-garnish})
      :ingredient-status
      (into {} (map (fn [[ing status]] [(:name ing) status])) pairs)}))
 
@@ -286,12 +285,13 @@
 
 (defn recipe-matches-spirit?
   "True when any of the recipe's spirit specs would pour this spirit — the
-   reverse of bottles-for-spec. A spec naming a specific bottle matches only
+   reverse of bottles-for-line. A spec naming a specific bottle matches only
    that bottle, so a Cynar recipe doesn't claim every amaro. Out-of-stock
    bottles still match: the recipe calls for them even if you can't pour."
   [recipe spirit spirits]
-  (boolean (some (fn [spec]
-                   (if-let [named (named-bottle spirits spec)]
-                     (= (:id named) (:id spirit))
-                     (spec-covers? spec spirit)))
-                 (recipe-spirit-specs recipe))))
+  (boolean (some (fn [{spec :spirit :as line}]
+                   (cond (nil? spec) false
+                         (:spirit_id spec) (= (:id spirit)
+                                              (:id (named-bottle spirits line)))
+                         :else (spec-covers? spec spirit)))
+                 (:ingredients recipe))))
