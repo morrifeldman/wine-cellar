@@ -29,6 +29,7 @@ test.beforeAll(() => {
   recipe('OutOfStock', `[{:name "${TAG} Empty"}]`);
   recipe('Garnish', `[{:name "${TAG} sprig" :garnish true}]`);
   recipe('DeletedItem', `[{:name "house syrup" :inventory_item_ids [${deleted}]}]`);
+  recipe('Style', `[{:name "tequila" :spirit {:category "tequila" :subcategory "${TAG}"}}]`);
   absentRecipe = recipe('Absent', `[{:name "${TAG} Empty"}
     {:name "${TAG} Liqueur" :spirit {:category "liqueur" :subcategory "${TAG}"}}]`);
 });
@@ -56,6 +57,8 @@ test('the filter tells absent ingredients from out-of-stock ones', async ({ page
   await expect(page.getByText(`Not in bar: ${TAG} Liqueur`, { exact: true })).toBeVisible();
   await expect(card('DeletedItem')).toBeVisible();
   await expect(page.getByText('Not in bar: house syrup', { exact: true })).toBeVisible();
+  // A line that only says "tequila" still names the style it needs
+  await expect(page.getByText(`Not in bar: ${TAG} tequila`, { exact: true })).toBeVisible();
   await expect(card('OutOfStock')).toHaveCount(0);
   await expect(card('Garnish')).toHaveCount(0);
 

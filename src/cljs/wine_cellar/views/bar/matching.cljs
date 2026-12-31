@@ -248,12 +248,19 @@
       status)))
 
 (defn- spec-label
-  "Display label for a spirit line's requirement: the line's own wording, else
-  the spec's subcategory/category."
-  [{:keys [name spirit]}]
-  (or (when-not (str/blank? name) name)
-      (let [{:keys [category subcategory]} spirit]
-        (if (str/blank? subcategory) category subcategory))))
+  "Display label for a line's requirement: the line's own wording, unless that
+  is blank or only names the category (\"tequila\") — then the style the spec
+  asks for is spelled out (\"Reposado tequila\"), since that's what to buy."
+  [{:keys [name] {:keys [category subcategory]} :spirit}]
+  (cond (not (or (str/blank? name) (same-category? (str/trim name) category)))
+        name
+        (str/blank? subcategory) (or category name)
+        (or (nil? category)
+            (str/includes? (str/lower-case subcategory)
+                           (str/lower-case category))
+            (specific-categories (str/lower-case category)))
+        subcategory
+        :else (str subcategory " " category)))
 
 (defn recipe-match-report
   "Makeability report for a recipe given current inventory:
