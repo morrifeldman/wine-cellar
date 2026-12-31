@@ -27,10 +27,13 @@
      {fullscreen fullscreen-icon}]
     [reagent-mui.material.tooltip :refer [tooltip]]
     [reagent-mui.icons.star :refer [star] :rename {star star-icon}]
+    [reagent-mui.icons.wine-bar :refer [wine-bar]]
     [reagent-mui.icons.swap-horiz :refer [swap-horiz]]
     [reagent-mui.icons.menu-book :refer [menu-book]]
     [reagent-mui.icons.notes :refer [notes] :rename {notes notes-icon}]
     [wine-cellar.common :as common]
+    [wine-cellar.recipe-wine :as recipe-wine]
+    [wine-cellar.state :as state]
     [wine-cellar.theme :as theme]
     [wine-cellar.utils.filters :refer [normalize-text]]
     [wine-cellar.views.bar.matching :as matching]
@@ -99,6 +102,14 @@
           :show-spirit-form? true)
         (nav/go-bar-spirits!))
     (view-inventory-from-recipe! app-state inventory-items ingredient)))
+
+(defn- view-cellar-from-recipe!
+  "Show the wine list narrowed to the styles a recipe's wine calls for."
+  [app-state {:keys [styles]}]
+  (swap! app-state assoc
+    :filters (assoc (:filters state/initial-app-state) :styles styles)
+    :show-out-of-stock? false)
+  (nav/go-wines!))
 
 (defn- make-row
   "Ingredient row in the form's draft: a stable identity for its React key,
@@ -226,6 +237,8 @@
   [status]
   (case status
     :missing {:glyph "✗" :color (theme/tint :amber 0.95)}
+    :wine {:glyph [wine-bar {:sx {:fontSize "1rem" :verticalAlign "-0.15em"}}]
+           :color (theme/tint :rose 0.95)}
     (:absent :absent-garnish) {:glyph "+" :color (theme/tint :amber 0.95)}
     :missing-garnish {:glyph "~" :color "text.secondary"}
     {:glyph "✓" :color (theme/tint :green 0.85)}))
@@ -393,13 +406,27 @@
       :sx (merge {:height 28 :letterSpacing "0.02em"}
                  (theme/chip-sx chip-rgb))}]))
 
+(defn- cellar-chip
+  "What the cellar has for a wine ingredient, opening the wine list on it."
+  [app-state wines wine]
+  (let [n (recipe-wine/cellar-count wines wine)
+        any? (pos? n)]
+    [chip
+     {:label (str (:label wine) " · " (if any? n "none") " in cellar")
+      :size "small"
+      :clickable any?
+      :on-click (when any? #(view-cellar-from-recipe! app-state wine))
+      :sx (merge {:height 28 :letterSpacing "0.02em" :opacity (if any? 1 0.55)}
+                 (theme/chip-sx chip-rgb))}]))
+
 (defn- ingredients-list
-  [app-state recipe statuses inventory-items spirits]
+  [app-state recipe statuses inventory-items spirits wines]
   [box {:component "ul" :sx {:mt 0 :mb 0 :pl 2.5 :listStyleType "none"}}
    (map-indexed
     (fn [idx {:keys [amount unit name spirit] :as ingredient}]
       (let [status (get statuses name)
             absent? (contains? #{:absent :absent-garnish} status)
+            wine (when (= status :wine) (recipe-wine/wine-ingredient name))
             {:keys [glyph color]} (ingredient-mark status)
             text (str/join " " (filter seq [amount unit name]))]
         ^{:key idx}
@@ -424,8 +451,9 @@
           ;; A non-spirit line is an Ingredients tab item, so tapping it
           ;; goes there to fix what's in stock. Spirit lines have their own
           ;; chips into the Spirits tab just below. A line with no entry in
-          ;; the bar is tappable as a whole, + included, to add one.
-          (if (or spirit absent?)
+          ;; the bar is tappable as a whole, + included, to add one, and
+          ;; wine has its chip into the cellar.
+          (if (or spirit absent? wine)
             text
             [box
              {:component "span"
@@ -436,7 +464,14 @@
               :on-click #(view-inventory-from-recipe! app-state
                                                       inventory-items
                                                       ingredient)} text])]
-         (if spirit
+         (when wine
+           [box {:sx {:mt 0.25 :mb 0.25}} [cellar-chip app-state wines wine]])
+         ;; Wine only falls back on the bar's own chips when it's linked to
+         ;; something there, such as a sherry that has run out.
+         (if (and spirit
+                  (or (nil? wine)
+                      (seq (:exact (matching/bottles-for-line spirits
+                                                              ingredient)))))
            (let [tiers (matching/bottles-for-line spirits ingredient)]
              [box
               {:sx {:display "flex"
@@ -502,8 +537,9 @@
 
 (defn- makeable-badge
   "Green 'Ready to make' / amber 'Out of stock: … · Not in bar: …' chip from a
-   match report, with a soft garnish note appended when otherwise makeable."
-  [{:keys [makeable? missing absent missing-garnishes]}]
+   match report, with a soft note on garnishes and wine (`no-wine` names what
+   the cellar can't supply) appended when otherwise makeable."
+  [{:keys [makeable? missing absent missing-garnishes]} no-wine]
   [box
    {:sx
     {:display "inline-flex" :alignItems "center" :flexWrap "wrap" :gap 0.75}}
@@ -523,10 +559,13 @@
           :color (if makeable? "rgba(174,213,129,0.95)" "rgba(255,183,77,0.95)")
           :border (str "1px solid "
                        (theme/tint (if makeable? :green :amber) 0.4))}}]
-   (when (and makeable? (seq missing-garnishes))
+   (when (and makeable? (or (seq missing-garnishes) (seq no-wine)))
      [typography
       {:variant "body2" :sx {:color "text.secondary" :fontStyle "italic"}}
-      (str "no garnish: " (str/join ", " missing-garnishes))])])
+      (join-meta [(when (seq missing-garnishes)
+                    (str "no garnish: " (str/join ", " missing-garnishes)))
+                  (when (seq no-wine)
+                    (str "no wine: " (str/join ", " no-wine)))])])])
 
 (defn- recipe-display
   [app-state recipe]
@@ -539,7 +578,15 @@
         bar @(r/cursor app-state [:bar])
         report (matching/recipe-match-report recipe
                                              (:spirits bar)
-                                             (:inventory-items bar))]
+                                             (:inventory-items bar))
+        wines @(r/cursor app-state [:wines])
+        no-wine (->> (:ingredients recipe)
+                     (map :name)
+                     (filter #(= :wine (get-in report [:ingredient-status %])))
+                     (filter #(zero? (recipe-wine/cellar-count
+                                      wines
+                                      (recipe-wine/wine-ingredient %))))
+                     distinct)]
     [paper
      {:elevation 0
       :id (dom/recipe-id (:id recipe))
@@ -584,7 +631,7 @@
          :size "medium"
          :on-change #(save-field! app-state recipe :rating %)}]]
       (when (seq (:ingredients recipe))
-        [box {:sx {:mt 1}} [makeable-badge report]])
+        [box {:sx {:mt 1}} [makeable-badge report no-wine]])
       [tags-editor app-state recipe all-tags]]
      ;; Caption (inline editable, no section header — sits as the lede)
      [box {:sx {:mb 1}}
@@ -605,7 +652,7 @@
      [detail-section {:icon local-bar :label "Ingredients"}
       (if (seq (:ingredients recipe))
         [ingredients-list app-state recipe (:ingredient-status report)
-         (:inventory-items bar) (:spirits bar)]
+         (:inventory-items bar) (:spirits bar) wines]
         [typography
          {:variant "body2" :sx {:color "text.secondary" :fontStyle "italic"}}
          "No ingredients yet — use Edit to add some."])]

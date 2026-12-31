@@ -10,6 +10,7 @@
    circular dependency."
   (:require [clojure.string :as str]
             [wine-cellar.common :as common]
+            [wine-cellar.recipe-wine :as recipe-wine]
             [wine-cellar.utils.filters :refer [normalize-text]]))
 
 ;; Map a cocktail ingredient to a Spirits-tab category (reuses that taxonomy so
@@ -234,11 +235,17 @@
    :missing         — has an entry in the bar, but it's out of stock;
    :absent          — has no entry in the bar at all;
    :missing-garnish, :absent-garnish — the same for a garnish, which never
-                      blocks."
+                      blocks;
+   :wine            — wine with no bottle on hand in the bar. It comes from the
+                      cellar, and opening one is a judgement call rather than
+                      a stock question, so it never blocks either."
   [spirits inventory-items line]
-  (if (:spirit line)
-    (spirit-line-status spirits line)
-    (inventory-line-status spirits inventory-items line)))
+  (let [status (if (:spirit line)
+                 (spirit-line-status spirits line)
+                 (inventory-line-status spirits inventory-items line))]
+    (if (and (not= status :have) (recipe-wine/wine-ingredient (:name line)))
+      :wine
+      status)))
 
 (defn- spec-label
   "Display label for a spirit line's requirement: the line's own wording, else
