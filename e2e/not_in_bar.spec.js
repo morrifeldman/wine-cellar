@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { getAuthToken, repl, sql } = require('../dev/test_helpers.js');
+const { getAuthToken, repl, setIn, sql } = require('../dev/test_helpers.js');
 
 // A recipe ingredient with no entry in the bar at all is "not in bar", which
 // is different from one that has an entry but is out of stock. The recipe
@@ -72,4 +72,25 @@ test('the filter tells absent ingredients from out-of-stock ones', async ({ page
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/bar/recipes/${absentRecipe}$`));
   await expect(page.getByText(`Out of stock: ${TAG} Empty`, { exact: true })).toBeVisible();
+
+  // Changing the filter lets go of it
+  await page.getByRole('button', { name: 'Not in bar', exact: true }).click();
+  await expect(page).toHaveURL(/\/bar\/recipes$/);
+});
+
+test('a recipe saved from the chat opens with the filters cleared', async ({ page }) => {
+  await page.goto('/bar');
+  await expect(page.getByText(`${TAG} Absent`, { exact: true })).toBeVisible();
+  for (const name of ['All recipes', 'Makeable', 'Missing'])
+    await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Not in bar', exact: true })).toBeVisible();
+
+  await setIn(page, ['chat', 'save-recipe'], {
+    'open?': true,
+    recipes: [{ name: `${TAG} New`, ingredients: [{ name: `${TAG} sprig`, garnish: true }] }],
+  });
+  await page.getByRole('button', { name: 'Save to Recipes' }).click();
+  await expect(page).toHaveURL(/\/bar\/recipes\/\d+$/);
+  await expect(page.getByText('Ready to make')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All recipes' })).toBeVisible();
 });

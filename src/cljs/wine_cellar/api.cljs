@@ -6,7 +6,8 @@
             [wine-cellar.common :as common]
             [wine-cellar.config :as config]
             [wine-cellar.nav :as nav]
-            [wine-cellar.state :refer [initial-app-state]]
+            [wine-cellar.state :refer
+             [default-recipe-filters initial-app-state]]
             [wine-cellar.utils.filters :as filters]))
 
 
@@ -1279,8 +1280,14 @@
                      :error-msg "Failed to create recipe"
                      ;; The URL owns which recipe is open, so opening the
                      ;; new one is a navigation; it scrolls itself into
-                     ;; view.
-                     :after #(when open? (nav/go-bar-recipe! (:id %)))})
+                     ;; view. Filters left on from before would claim
+                     ;; things about it that aren't so, or hide it.
+                     :after (fn [created]
+                              (when open?
+                                (swap! app-state assoc-in
+                                  [:bar :recipe-filters]
+                                  default-recipe-filters)
+                                (nav/go-bar-recipe! (:id created))))})
        (.then (fn [_]
                 (swap! app-state update
                   :bar assoc

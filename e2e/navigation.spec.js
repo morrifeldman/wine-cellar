@@ -8,7 +8,7 @@ const { getAuthToken, repl, setIn, sql } = require('../dev/test_helpers.js');
 // page.goto is such a page load. A recipe's ingredient links lead to other
 // bar tabs, and Back from there returns to the recipe.
 
-const TAG = 'ZZ E2E Nav';
+const TAG = 'ZZ Nav';
 let wineId, recipeId;
 
 const cleanUp = () => {

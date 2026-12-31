@@ -840,7 +840,7 @@
    All recipes (neutral) → Makeable (green) → Missing (orange) → Not in bar
    (orange) → back. Missing is anything you can't make now; Not in bar narrows
    that to recipes calling for something with no entry at all."
-  [makeable-filter]
+  [makeable-filter on-change]
   (let [mode @makeable-filter
         active? (some? mode)
         [label rgb] (case mode
@@ -853,8 +853,10 @@
       :size "small"
       :clickable true
       :on-click
-      #(swap! makeable-filter
-         {nil :makeable :makeable :missing :missing :absent :absent nil})
+      (fn []
+        (swap! makeable-filter
+          {nil :makeable :makeable :missing :missing :absent :absent nil})
+        (on-change))
       :sx (merge {:height 28 :letterSpacing "0.02em" :mb 1.5}
                  (theme/chip-sx rgb {:selected? active?}))}]))
 
@@ -1098,7 +1100,11 @@
                [box {:sx {:mb 1.5}}
                 [filters-toggle-chip show-filters?
                  (+ (count sel-spirits) (count sel-subspirits) (count sel))]])
-             [makeable-filter-chip makeable-filter]
+             [makeable-filter-chip makeable-filter
+              ;; An open recipe is kept in the list below, so close it
+              ;; here: it may not be what the new filter asks for. A recipe
+              ;; being edited stays, with its unsaved text.
+              #(when (and viewing-id (not editing-id)) (nav/close-bar-recipe!))]
              (when (seq ingredient-vocab)
                [ingredient-filter-toggle-chip show-ingredient-filter?
                 (count sel-ingredients)])
