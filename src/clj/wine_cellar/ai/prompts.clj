@@ -33,16 +33,31 @@
   {:system (conversation-title-system-prompt)
    :user (conversation-title-user-message first-message)})
 
+(defn- location-text
+  "Where the wine's bottles are, or nil when there is nothing to say: none
+   left, or no spot recorded and none out of the cellar."
+  [{:keys [location quantity] :as wine}]
+  (when (pos? (or quantity 0))
+    (let [out (common/out-count wine)
+          parts [(when-not (str/blank? location) location)
+                 (when (pos? out)
+                   (str out
+                        (if (= 1 out) " bottle" " bottles")
+                        " currently out of the cellar"))]]
+      (when (some some? parts)
+        (str "\n  Cellar Location: " (str/join "; " (remove nil? parts)))))))
+
 (defn format-wine-summary
   "Creates a formatted summary of a single wine including tasting notes and varieties.
    Optional flags mirror the original Anthropic helper so both providers stay in sync."
   [wine &
    {:keys [include-quantity? bullet-prefix include-drinking-window?
-           include-ai-summary?]
+           include-ai-summary? include-location?]
     :or {include-quantity? true
          bullet-prefix "- "
          include-drinking-window? true
-         include-ai-summary? true}}]
+         include-ai-summary? true
+         include-location? false}}]
   (let [basic-info (str bullet-prefix
                         (when (:id wine) (str "{ID: " (:id wine) "} "))
                         (:producer wine)
@@ -165,6 +180,7 @@
         ai-summary (when (and include-ai-summary? (:ai_summary wine))
                      (str "\n  Previous AI Summary: " (:ai_summary wine)))]
     (str basic-info
+         (when include-location? (location-text wine))
          classification-info
          technical-notes
          varieties-summary
@@ -240,7 +256,8 @@
   [wines]
   (when (seq wines)
     (let [wine-count (count wines)
-          wine-summaries (take max-wines (map format-wine-summary wines))
+          wine-summaries (map #(format-wine-summary % :include-location? true)
+                              (take max-wines wines))
           header (if (= wine-count 1)
                    "Currently selected wine:"
                    (str "Currently selected wines (" wine-count "):"))
@@ -392,6 +409,9 @@
    "For example: 'I recommend the [Chateau Margaux 2015](wine:123) for this pairing.'\n\n"
    "Details of the specific wines under discussion arrive inside the user's messages, in notes "
    "that start with [Wine context update]. The most recent note says which wines are in focus now.\n\n"
+   "A wine's Cellar Location is its spot in the user's cellar, a letter and a number such as F12. "
+   "When the user asks where a wine is, or asks you to pick a bottle to open, say where to find it. "
+   "If no location is given for a wine, say you don't have it rather than guessing.\n\n"
    "You can search the web and open pages yourself. Use that whenever the answer depends on "
    "something current — what a wine site is offering today, a recent vintage report, what a bottle "
    "is selling for, or a link the user pasted — and name the source you got it from.\n\n"

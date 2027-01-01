@@ -205,3 +205,17 @@
           [k {:keys [description]}] (:fields schema)]
     (testing (str (:name schema) " " (name k))
       (is (str/includes? prompt (str "- " (name k) ": " description))))))
+
+(deftest chat-knows-where-wines-are
+  (let [wine {:id 1 :producer "Ridge" :location "F12" :quantity 3}
+        context #(prompts/selected-wines-context [(merge wine %)])]
+    (is (str/includes? (context {}) "Cellar Location: F12"))
+    (is (str/includes?
+         (context {:out_quantity 1})
+         "Cellar Location: F12; 1 bottle currently out of the cellar"))
+    (testing "nothing to find"
+      (is (not (str/includes? (context {:location nil}) "Cellar Location")))
+      (is (not (str/includes? (context {:quantity 0}) "Cellar Location"))))
+    (testing "only chat is told"
+      (is (not (str/includes? (prompts/wine-summary-user-message wine)
+                              "F12"))))))
