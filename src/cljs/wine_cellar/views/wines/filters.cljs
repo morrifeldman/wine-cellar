@@ -30,6 +30,7 @@
     [reagent-mui.material.form-control-label :refer [form-control-label]]
     [reagent-mui.material.form-group :refer [form-group]]
     [reagent-mui.material.input-adornment :refer [input-adornment]]
+    [reagent-mui.icons.close :refer [close]]
     [reagent-mui.icons.search :refer [search] :rename {search search-icon}]
     [reagent-mui.icons.sort :refer [sort] :rename {sort sort-icon}]
     [reagent-mui.material.popover :refer [popover]]
@@ -77,7 +78,8 @@
    Until then the field shows the draft; after, the search itself, so a search
    set from elsewhere (Clear Filters, the chat) shows up in the field.
    The box also carries the wine count: all of them in the placeholder, and
-   how many match at its right end while the list is narrowed."
+   how many match at its right end while the list is narrowed. The clear
+   button beside it empties the text and leaves the other filters alone."
   [app-state & [{:keys [visible total]}]]
   (r/with-let
    [draft (r/atom nil) pending (atom nil) commit!
@@ -86,36 +88,55 @@
               js/clearTimeout)
       (reset! pending nil)
       (swap! app-state assoc-in [:filters :search] @draft)
-      (reset! draft nil))]
-   [text-field
-    {:fullWidth true
-     :variant "outlined"
-     :placeholder (if total (str "Search " (fmt-n total) " wines…") "Search…")
-     :inputProps {:autoCapitalize "none"
-                  :autoCorrect "off"
-                  :spellCheck false
-                  :aria-label "Search wines"}
-     :InputProps {:startAdornment (r/as-element
-                                   [input-adornment {:position "start"}
-                                    [search-icon {:color "primary"}]])
-                  :endAdornment
-                  (when (and total (not= visible total))
-                    (r/as-element [input-adornment {:position "end"}
-                                   (str (fmt-n visible) " / " (fmt-n total))]))}
-     :value (or @draft @(r/cursor app-state [:filters :search]) "")
-     :sx {"& .MuiOutlinedInput-root" {:height 52
-                                      :borderRadius "26px"
-                                      :fontSize "1.15rem"
-                                      :backgroundColor "rgba(0,0,0,0.28)"
-                                      "& fieldset, &:hover fieldset"
-                                      {:borderColor "primary.main"}}
-          "& input::placeholder" {:color "primary.main" :opacity 1}}
-     :on-change (fn [e]
-                  (reset! draft (.. e -target -value))
-                  (some-> @pending
-                          js/clearTimeout)
-                  (reset! pending (js/setTimeout commit!
-                                                 search-commit-delay-ms)))}]
+      (reset! draft nil)) clear!
+    (fn []
+      (some-> @pending
+              js/clearTimeout)
+      (reset! draft "")
+      (commit!))]
+   (let [text (or @draft @(r/cursor app-state [:filters :search]) "")
+         narrowed? (and total (not= visible total))]
+     [text-field
+      {:fullWidth true
+       :variant "outlined"
+       :placeholder (if total (str "Search " (fmt-n total) " wines…") "Search…")
+       :inputProps {:autoCapitalize "none"
+                    :autoCorrect "off"
+                    :spellCheck false
+                    :aria-label "Search wines"}
+       :InputProps
+       {:startAdornment (r/as-element [input-adornment {:position "start"}
+                                       [search-icon {:color "primary"}]])
+        :endAdornment (when (or narrowed? (seq text))
+                        (r/as-element
+                         [input-adornment {:position "end"}
+                          (when narrowed?
+                            [typography {:color "text.secondary"}
+                             (str (fmt-n visible) " / " (fmt-n total))])
+                          (when (seq text)
+                            [icon-button
+                             {:size "small"
+                              :edge "end"
+                              :aria-label "Clear search"
+                              ;; keep focus, so the keyboard stays up
+                              :on-mouse-down #(.preventDefault %)
+                              :on-click clear!
+                              :sx {:ml 0.5 :color "text.secondary"}}
+                             [close {:fontSize "small"}]])]))}
+       :value text
+       :sx {"& .MuiOutlinedInput-root" {:height 52
+                                        :borderRadius "26px"
+                                        :fontSize "1.15rem"
+                                        :backgroundColor "rgba(0,0,0,0.28)"
+                                        "& fieldset, &:hover fieldset"
+                                        {:borderColor "primary.main"}}
+            "& input::placeholder" {:color "primary.main" :opacity 1}}
+       :on-change (fn [e]
+                    (reset! draft (.. e -target -value))
+                    (some-> @pending
+                            js/clearTimeout)
+                    (reset! pending (js/setTimeout commit!
+                                                   search-commit-delay-ms)))}])
    (finally (when @pending (commit!)))))
 
 (defn- filter-values

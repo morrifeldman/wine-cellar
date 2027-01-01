@@ -302,6 +302,26 @@ test('wine list search', async ({ page }) => {
   // A search cleared elsewhere (Clear Filters, the chat) empties the field
   await setIn(page, ['filters', 'search'], null);
   await expect(search).toHaveValue('');
+
+  // The clear button empties the text, typed just now or already searched,
+  // and leaves the other filters alone
+  const clear = page.getByLabel('Clear search');
+  await expect(clear).toHaveCount(0);
+  await setIn(page, ['filters', 'price-range'], [1, 100000]);
+  for (const settled of [true, false]) {
+    await search.click();
+    await page.keyboard.type(`${TAG} Beta`);
+    if (settled) {
+      await expect.poll(() => getIn(page, ['filters', 'search'])).toBe(`${TAG} Beta`);
+    }
+    await clear.click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(clear).toHaveCount(0);
+    await page.waitForTimeout(400); // past the typing pause
+    expect(await getIn(page, ['filters', 'search'])).toBe('');
+    expect(await getIn(page, ['filters', 'price-range'])).toEqual([1, 100000]);
+  }
 });
 
 test('other searches ignore spaces around the term too', async ({ page }) => {
