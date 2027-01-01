@@ -14,12 +14,20 @@
         (.replace #"[\u0300-\u036f]" "") ; Remove accent marks
         (str/lower-case))))
 
+(defn normalize-search-term
+  "Normalize what was typed in a search box. Phone keyboards add a space after
+   a completed word, so spaces around the term are not part of it."
+  [text]
+  (some-> text
+          normalize-text
+          str/trim))
+
 ;; Filter helper functions
 (defn matches-text-search?
   [wine search-term]
-  (if (empty? search-term)
+  (if (str/blank? search-term)
     true ;; No search term, match all wines
-    (let [search-normalized (normalize-text search-term)
+    (let [search-normalized (normalize-search-term search-term)
           ;; Extract grape variety names from the varieties collection
           variety-names (when (:varieties wine) (map :name (:varieties wine)))
           ;; All searchable text fields
@@ -143,7 +151,7 @@
                 tasting-window price-range verification columns out-of-cellar?
                 bottle-open?]}
         (:filters state)]
-    (boolean (or (seq search)
+    (boolean (or (not (str/blank? search))
                  country
                  region
                  (seq styles)

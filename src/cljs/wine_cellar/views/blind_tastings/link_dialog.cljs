@@ -34,7 +34,7 @@
   [wines search-text]
   (if (str/blank? search-text)
     wines
-    (let [lower-search (str/lower-case search-text)]
+    (let [lower-search (str/lower-case (str/trim search-text))]
       (filter (fn [wine]
                 (let [searchable (str/lower-case (str (:producer wine)
                                                       " " (:name wine)

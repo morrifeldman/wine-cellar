@@ -1,5 +1,6 @@
 (ns wine-cellar.views.chat.core
-  (:require [reagent.core :as r]
+  (:require [clojure.string :as string]
+            [reagent.core :as r]
             [wine-cellar.views.components.banner :refer [dismissable-banner]]
             [reagent-mui.material.fab :refer [fab]]
             [reagent-mui.material.dialog :refer [dialog]]
@@ -277,8 +278,9 @@
             select-conversation!
             (fn [{:keys [id] :as conversation}]
               (let [already-active? (= id active-id)
-                    current-search (:sidebar-search-text @(r/cursor app-state
-                                                                    [:chat]))]
+                    current-search
+                    (some-> @(r/cursor app-state [:chat :sidebar-search-text])
+                            string/trim)]
                 (swap! app-state assoc-in [:chat :saved-scroll-pos] nil)
                 (when (seq current-search)
                   (swap! app-state update

@@ -264,6 +264,8 @@
    (list-conversations-for-user user-email search-text nil))
   ([user-email search-text chat-type]
    (let [resolved-type (or chat-type "wine")
+         search-text (some-> search-text
+                             str/trim)
          base-query {:select [:c.*]
                      :from [[:ai_conversations :c]]
                      :where [:and [:= :c.user_email user-email]

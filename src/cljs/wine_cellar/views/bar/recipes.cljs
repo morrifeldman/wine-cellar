@@ -35,7 +35,7 @@
     [wine-cellar.recipe-wine :as recipe-wine]
     [wine-cellar.state :as state]
     [wine-cellar.theme :as theme]
-    [wine-cellar.utils.filters :refer [normalize-text]]
+    [wine-cellar.utils.filters :refer [normalize-search-term normalize-text]]
     [wine-cellar.views.bar.matching :as matching]
     [wine-cellar.views.bar.recipe-mode :as recipe-mode]
     [wine-cellar.views.bar.inventory :as inv]
@@ -1026,7 +1026,7 @@
             show-form? (:show-recipe-form? bar)
             editing-id (:editing-recipe-id bar)
             viewing-id (:viewing-recipe-id bar)
-            term (normalize-text @search-text)
+            term (normalize-search-term @search-text)
             all-tags (->> recipes
                           (mapcat :tags)
                           (remove str/blank?)

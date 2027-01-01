@@ -26,7 +26,7 @@
     [reagent-mui.icons.keyboard-arrow-down :refer [keyboard-arrow-down]]
     [wine-cellar.common :as common]
     [wine-cellar.theme :as theme]
-    [wine-cellar.utils.filters :refer [normalize-text]]
+    [wine-cellar.utils.filters :refer [normalize-search-term normalize-text]]
     [wine-cellar.views.bar.matching :as matching]
     [wine-cellar.api :as api]
     [wine-cellar.views.components.confirm :refer [confirm!]]
@@ -549,7 +549,7 @@
             show-form? (:show-spirit-form? bar)
             editing-id (:editing-spirit-id bar)
             loading? (:loading? bar)
-            term (normalize-text @search-text)
+            term (normalize-search-term @search-text)
             sel-cats @selected-categories
             sel-subcats @selected-subcategories
             cat-filtered

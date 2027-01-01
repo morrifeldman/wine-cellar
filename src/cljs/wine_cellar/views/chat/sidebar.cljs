@@ -1,5 +1,6 @@
 (ns wine-cellar.views.chat.sidebar
-  (:require [wine-cellar.views.components.placeholders :refer
+  (:require [clojure.string :as string]
+            [wine-cellar.views.components.placeholders :refer
              [loading-block empty-state]]
             [reagent.core :as r]
             [reagent-mui.material.grid :refer [grid]]
@@ -145,7 +146,7 @@
         current-idx (or @(r/cursor app-state [:chat :current-match-index]) 0)
         total (count matches)
         search-val search-text
-        active? (and (seq term) (= term search-val) (pos? total))]
+        active? (and (seq term) (= term (string/trim search-val)) (pos? total))]
     [box {:sx {:p 1 :border-bottom "1px solid" :border-color "divider"}}
      [mui-text-field/text-field
       {:fullWidth true

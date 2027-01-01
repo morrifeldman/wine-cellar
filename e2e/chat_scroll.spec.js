@@ -61,7 +61,7 @@ test('a conversation opens at its end, and the arrow leads back there', async ({
 
 test('a conversation that was searched for opens at the match', async ({ page }) => {
   await toggle(page).click();
-  await page.getByPlaceholder('Search...').fill('zzneedle');
+  await page.getByPlaceholder('Search...').fill('zzneedle  '); // the spaces are ignored
   await expect(page.getByText('2 matches').first()).toBeVisible();
   await page.getByText(`${TAG} One`).click();
   const inView = n => expect.poll(() => message(page, `One message ${n}`).evaluate(el => {

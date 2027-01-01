@@ -26,6 +26,9 @@
                                (search "O'Neill's (big) red?")))]
         (is hit)
         (is (= 2 (:match_count hit)))))
+    (testing "spaces around the text are not part of the search"
+      (let [hit (first (filter #(= id (:id %)) (search " red? ")))]
+        (is (= 2 (:match_count hit)))))
     (testing "text that would break out of a string literal is just text"
       (is (empty? (filter #(= id (:id %))
                           (search "'); DROP TABLE wines; --")))))))

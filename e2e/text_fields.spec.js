@@ -36,6 +36,7 @@ function cleanUp() {
        or wset_data::text like '%${TAG}%'`);
   sql(`delete from wines where name like '${TAG}%' or producer like '${TAG}%'`);
   sql(`delete from cocktail_recipes where name like '${TAG}%'`);
+  sql(`delete from spirits where name like '${TAG}%'`);
   sql(`delete from ai_conversations where id in
          (select conversation_id from ai_conversation_messages where content like '${TAG}%')`);
 }
@@ -293,7 +294,37 @@ test('wine list search', async ({ page }) => {
   await expect(cards).toHaveCount(1);
   expect(await getIn(page, ['filters', 'search'])).toBe(`${TAG} Beta`);
 
+  // Spaces around the term, which phone keyboards add, don't change the matches
+  await search.fill(` ${TAG} Beta `);
+  await expect.poll(() => getIn(page, ['filters', 'search'])).toBe(` ${TAG} Beta `);
+  await expect(cards).toHaveCount(1);
+
   // A search cleared elsewhere (Clear Filters, the chat) empties the field
   await setIn(page, ['filters', 'search'], null);
   await expect(search).toHaveValue('');
+});
+
+test('other searches ignore spaces around the term too', async ({ page }) => {
+  repl(`(do (wine-cellar.db.api/create-spirit! {:name "${TAG} Rum" :category "rum"})
+            (wine-cellar.db.api/create-cocktail-recipe!
+              {:name "${TAG} Punch" :ingredients [{:name "rum"}]}))`);
+  for (const [path, label, name] of [
+    ['/bar/spirits', 'Search spirits', 'Rum'],
+    ['/bar/recipes', 'Search recipes', 'Punch'],
+  ]) {
+    await open(page, path);
+    const search = page.getByLabel(label);
+    const card = page.getByText(`${TAG} ${name}`).first();
+    await search.fill('zz no such thing');
+    await expect(card).toHaveCount(0);
+    await search.fill(` ${TAG} ${name} `);
+    await expect(card).toBeVisible();
+  }
+
+  // Linking a blind tasting to a wine
+  await open(page, '/blind-tastings');
+  await setIn(page, ['blind-tastings', 'show-link-dialog?'], true);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill(`${TAG} Beta `);
+  await expect(dialog.getByText(`${TAG} Beta`)).toBeVisible();
 });
