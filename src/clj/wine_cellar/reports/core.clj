@@ -43,7 +43,8 @@
   [tx last-week-date]
   (q-many tx
           {:select [:ih.wine_id :ih.change_amount :ih.reason :ih.new_quantity
-                    :ih.notes :ih.occurred_at :w.producer :w.name :w.vintage]
+                    :ih.out_change :ih.notes :ih.occurred_at :w.producer :w.name
+                    :w.vintage]
            :from [[:inventory_history :ih]]
            :join [[:wines :w] [:= :ih.wine_id :w.id]]
            :where [:>= :ih.created_at last-week-date]

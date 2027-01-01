@@ -698,13 +698,12 @@
      (when (> new-out sealed)
        (throw (ex-info "No bottles left in the cellar to move"
                        {:status 400 :wine-id id})))
-     ;; A row per bottle, so deleting one undoes exactly one move.
-     (dotimes [_ (abs n)]
-       (record-history! tx
-                        wine
-                        (:quantity wine)
-                        {:change_amount 0
-                         :reason (if (pos? n) "taken_out" "put_back")}))
+     (record-history! tx
+                      wine
+                      (:quantity wine)
+                      {:change_amount 0
+                       :reason (if (pos? n) "taken_out" "put_back")
+                       :out_change n})
      (set-stock! tx id {:out_quantity new-out}))))
 
 (defn coravin-pour
@@ -915,9 +914,12 @@
   (let [wine (stock tx wine_id)
         out (:out_quantity wine 0)]
     (case reason
-      "taken_out" (set-stock! tx wine_id {:out_quantity (max 0 (dec out))})
-      ;; set-stock! caps it at the sealed bottles left.
-      "put_back" (set-stock! tx wine_id {:out_quantity (inc out)})
+      ;; Older moves have no out_change: each was a single bottle. Some of
+      ;; those taken out may be gone since, and set-stock! caps those put
+      ;; back at the sealed bottles left.
+      ("taken_out" "put_back")
+      (let [moved (or out_change (if (= reason "taken_out") 1 -1))]
+        (set-stock! tx wine_id {:out_quantity (max 0 (- out moved))}))
       (when-not (zero? change_amount)
         (let [new-quantity (- (:quantity wine 0) change_amount)
               open (if (:open_bottle_opened_at wine) 1 0)]

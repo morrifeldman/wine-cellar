@@ -678,12 +678,14 @@
 (defn report-user-message
   [report-data]
   (str
-   "Here is the data for this cellar report:\n" report-data
+   "Here is the data for this cellar report:\n"
+   report-data
    "\n\nPlease write a fun, engaging summary. "
    "Include sections for 'Cellar Status', 'Time to Drink' (urgency - mention wines ready now or past their prime), "
    "and a 'Spotlight Wine' commentary. "
    "If there are recently added wines, mention them as new additions to the collection. "
    "Summarize the recent activity (bottles drunk, bought or otherwise adjusted) across all of its events, not just the first few. "
+   "A 'taken_out' or 'put_back' event moved bottles out of the cellar or back without using them up; its out_change says how many. "
    "If there are recent tasting notes, react to what the collector tasted and how they rated it, and connect it to bottles still in the cellar where that helps. "
    "If there are wines past their prime, give a gentle nudge to drink them soon before they fade further. "
    "For the spotlight wine, explain why it's a good time to drink it based on the data provided. "

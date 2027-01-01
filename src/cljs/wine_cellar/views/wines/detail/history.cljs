@@ -44,13 +44,23 @@
 (def history-reason-display->key
   (into {} (for [[k v] common/inventory-reasons] [v k])))
 
+(defn- bottles-moved
+  "How many bottles `record` took out of the cellar or put back, or nil if it
+   isn't such a move. Older moves don't say: each was a single bottle."
+  [{:keys [reason out_change]}]
+  (when (#{"taken_out" "put_back"} reason) (abs (or out_change 1))))
+
 (defn history-reason-cell
   [record]
   (let [reason-key (:reason record)
         display-label (get common/inventory-reasons
                            (str/lower-case (or reason-key ""))
-                           reason-key)]
-    [table-cell display-label]))
+                           reason-key)
+        moved (bottles-moved record)]
+    [table-cell
+     (if (and moved (< 1 moved))
+       (str display-label " · " moved)
+       display-label)]))
 
 (defn- enrich-history-with-display-balance
   "Walk history chronologically, track open-bottle state, and attach
@@ -152,9 +162,17 @@
 
 (defn- undo-message
   "What deleting `record` from the wine's `history` does to its stock."
-  [{:keys [id reason change_amount finished_open_bottle]} history]
-  (cond (= reason "taken_out") "The bottle goes back into the cellar."
-        (= reason "put_back") "The bottle counts as out of the cellar again."
+  [{:keys [id reason change_amount finished_open_bottle] :as record} history]
+  (cond (= reason "taken_out") (if (< 1 (bottles-moved record))
+                                 (str "The "
+                                      (bottles (bottles-moved record))
+                                      " go back into the cellar.")
+                                 "The bottle goes back into the cellar.")
+        (= reason "put_back") (if (< 1 (bottles-moved record))
+                                (str "The "
+                                     (bottles (bottles-moved record))
+                                     " count as out of the cellar again.")
+                                "The bottle counts as out of the cellar again.")
         (pos? change_amount)
         (str "This takes away the " (bottles change_amount) " it added.")
         (neg? change_amount) (str "This puts "

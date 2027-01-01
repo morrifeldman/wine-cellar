@@ -139,17 +139,14 @@
                               (db/delete-inventory-history! (:id restock))))
         (is (= 0 (:quantity (wine id))))
         (is (= 2 (count (db/get-inventory-history id))) "row kept"))))
-  (testing "moves out of the cellar and back are undone one bottle at a time"
+  (testing "a move out of the cellar or back is undone whole"
     (let [id (new-wine! 3)]
       (db/take-out-of-cellar id 2)
-      (is (= ["taken_out" "taken_out"]
-             (map :reason (db/get-inventory-history id)))
-          "a row per bottle")
+      (db/take-out-of-cellar id -2)
       (db/delete-inventory-history! (:id (latest-row id)))
-      (is (= 1 (:out_quantity (wine id))))
-      (db/take-out-of-cellar id -1)
+      (is (= 2 (:out_quantity (wine id))) "the put-back is undone")
       (db/delete-inventory-history! (:id (latest-row id)))
-      (is (= 1 (:out_quantity (wine id))) "the put-back is undone")
+      (is (= 0 (:out_quantity (wine id))))
       (is (= 3 (:quantity (wine id))) "stock never moved"))))
 
 ;; Stock and laid-down count, on the wine and in its latest history row.
@@ -210,7 +207,7 @@
         (is (= 2 (:quantity w)))
         (is (= 0 (:out_quantity w)))))
     (testing "moves are logged without changing stock"
-      (is (= ["drunk" "put_back" "taken_out" "taken_out"]
+      (is (= ["drunk" "put_back" "taken_out"]
              (map :reason (db/get-inventory-history id))))
       (is (every? zero?
                   (map :change_amount (rest (db/get-inventory-history id)))))))
@@ -226,6 +223,35 @@
 
 ;; [quantity out_quantity]
 (defn- out-counts [id] ((juxt :quantity :out_quantity) (wine id)))
+
+(deftest several-bottles-move-as-one-entry
+  (let [id (new-wine! 4)]
+    (db/take-out-of-cellar id 3)
+    (db/take-out-of-cellar id -2)
+    (is (= [["put_back" -2] ["taken_out" 3]]
+           (map (juxt :reason :out_change) (db/get-inventory-history id))))
+    (db/delete-inventory-history! (:id (latest-row id)))
+    (is (= [4 3] (out-counts id)) "undone, both are out again")
+    (db/adjust-quantity id -1 {:reason "drunk"})
+    (db/delete-inventory-history! (:id (last (db/get-inventory-history id))))
+    (is (= [3 0] (out-counts id)) "undone, those not drunk since go back")))
+
+(deftest moves-from-before-out-change-undo-one-bottle
+  (let [id (new-wine! 3)
+        undo-latest!
+        (fn []
+          (let [row-id (:id (latest-row id))]
+            (jdbc/execute!
+             conn/ds
+             ["UPDATE inventory_history SET out_change = NULL WHERE id = ?"
+              row-id])
+            (db/delete-inventory-history! row-id)
+            (out-counts id)))]
+    (db/take-out-of-cellar id 1)
+    (db/take-out-of-cellar id 1)
+    (db/take-out-of-cellar id -1)
+    (is (= [3 2] (undo-latest!)))
+    (is (= [3 1] (undo-latest!)))))
 
 (deftest a-gift-takes-a-bottle-already-out-first
   (let [id (new-wine! 3)]
