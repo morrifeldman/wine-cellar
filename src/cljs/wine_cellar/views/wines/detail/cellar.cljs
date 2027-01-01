@@ -36,7 +36,8 @@
           :else (str qty " bottles"))))
 
 (defn- open-bottle-level
-  "Inline '~N of M oz left' display for a Coravin-opened bottle."
+  "The open Coravin bottle and what is left in it. It sits under a count of
+   sealed bottles only, so it reads as an addition to that count."
   [wine]
   (let [bottle-oz (common/bottle-format->oz (:bottle_format wine))
         poured (or (some-> (:open_bottle_oz_poured wine)
@@ -44,7 +45,7 @@
                    0)
         remaining (max 0 (js/Math.round (- bottle-oz poured)))]
     [typography {:variant "body2" :color "text.secondary" :sx {:mt 0.5}}
-     (str "Includes 1 Coravin-open bottle (~"
+     (str "Plus 1 open with Coravin (~"
           remaining
           " of "
           (js/Math.round bottle-oz)
