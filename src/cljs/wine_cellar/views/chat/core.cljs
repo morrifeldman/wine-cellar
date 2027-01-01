@@ -129,9 +129,11 @@
        :on-dismiss on-dismiss-error
        :sx {:mb 2}}])
    (into [grid {:container true :spacing 2}]
+         ;; keyed, so the sidebar coming and going doesn't remount the
+         ;; messages (and lose their scroll position)
          (cond-> []
-           sidebar (conj sidebar)
-           true (conj main-column)))])
+           sidebar (conj (with-meta sidebar {:key "sidebar"}))
+           true (conj (with-meta main-column {:key "main"}))))])
 
 (defn- chat-dialog-shell
   [{:keys [is-open on-close header-props content-props]}]
@@ -282,9 +284,10 @@
                   (swap! app-state update
                     :chat assoc
                     :local-search-term current-search
-                    :current-match-index 0)
-                  (chat-utils/set-scroll-intent! app-state
-                                                 {:type :search-match}))
+                    :current-match-index 0))
+                (chat-utils/set-scroll-intent!
+                 app-state
+                 {:type (if (seq current-search) :search-match :bottom)})
                 ;; A second click on the open conversation only closes the
                 ;; list; reopening it would fetch every message again.
                 (if already-active?

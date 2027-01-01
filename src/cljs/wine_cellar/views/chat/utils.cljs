@@ -128,8 +128,19 @@
   (swap! app-state assoc-in [:chat :scroll-intent] nil))
 
 (defn scroll-to-bottom!
+  ([container] (scroll-to-bottom! container "auto"))
+  ([container behavior]
+   (when container
+     (.scrollTo container
+                #js {:top (.-scrollHeight container) :behavior behavior}))))
+
+(defn away-from-bottom?
+  "True when the container is scrolled more than a line or two off its end."
   [container]
-  (when container (set! (.-scrollTop container) (.-scrollHeight container))))
+  (> (- (.-scrollHeight container)
+        (.-scrollTop container)
+        (.-clientHeight container))
+     60))
 
 (defn scroll-to-element!
   [element-id container]
@@ -160,14 +171,19 @@
     (.scrollTo container #js {:top top :behavior "auto"})))
 
 (defn execute-scroll-intent!
-  "Execute the current scroll intent and clear it. Returns true if scroll was executed."
+  "Execute the current scroll intent and clear it. Returns true if scroll was
+   executed. While there are no messages (a conversation is still loading) the
+   intent waits for them."
   [app-state container]
   (let [intent (get-in @app-state [:chat :scroll-intent])]
-    (when intent
+    (when (and intent (seq (get-in @app-state [:chat :messages])))
       (case (:type intent)
         :bottom (scroll-to-bottom! container)
         :ai-top (scroll-to-element-top! "latest-ai-response" container)
-        :search-match (scroll-to-element! "active-search-match" container)
+        ;; A conversation can match by its title alone
+        :search-match (if (.getElementById js/document "active-search-match")
+                        (scroll-to-element! "active-search-match" container)
+                        (scroll-to-bottom! container))
         :position (scroll-to-position! container (:top intent))
         nil)
       (clear-scroll-intent! app-state)

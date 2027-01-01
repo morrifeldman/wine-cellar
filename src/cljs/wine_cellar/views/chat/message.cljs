@@ -4,10 +4,12 @@
             [reagent-mui.material.box :refer [box]]
             [reagent-mui.material.button :refer [button]]
             [reagent-mui.material.circular-progress :refer [circular-progress]]
+            [reagent-mui.material.fade :refer [fade]]
             [reagent-mui.material.paper :refer [paper]]
             [reagent-mui.material.typography :refer [typography]]
             [reagent-mui.material.icon-button :refer [icon-button]]
             [reagent-mui.material.tooltip :refer [tooltip]]
+            [reagent-mui.icons.arrow-downward :refer [arrow-downward]]
             [reagent-mui.icons.call-split :refer [call-split]]
             [reagent-mui.icons.edit :refer [edit]]
             [reagent-mui.icons.close :refer [close]]
@@ -265,16 +267,41 @@
           :object-fit "contain"
           :border-radius 1}}]]) ; Map literal.
 
+(defn- jump-to-bottom-button
+  "Faint round arrow floating over the end of the messages, there only while
+   the end is out of sight"
+  [away-from-bottom? on-click]
+  [fade {:in @away-from-bottom? :unmountOnExit true}
+   [icon-button
+    {:size "small"
+     :aria-label "Scroll to bottom"
+     :on-click on-click
+     :sx {:position "absolute"
+          :bottom 12
+          :left "calc(50% - 18px)"
+          :width 36
+          :height 36
+          :color "text.secondary"
+          :background-color "rgba(0,0,0,0.45)"
+          :border "1px solid rgba(255,255,255,0.15)"
+          :&:hover {:background-color "rgba(0,0,0,0.65)"}}}
+    [arrow-downward {:sx {:font-size "1.1rem"}}]]])
+
 (defn list-view
   "Scrollable container for chat messages. Scroll behavior is controlled
    declaratively via [:chat :scroll-intent] in app-state."
   [messages on-edit on-fork app-state]
   (let [scroll-ref (r/atom nil)
+        away-from-bottom? (r/atom false)
+        note-position! #(when-let [el @scroll-ref]
+                          (reset! away-from-bottom?
+                            (chat-utils/away-from-bottom? el)))
         messages-atom messages
         edit-handler on-edit]
     (r/create-class
-     {:component-did-update (fn [_]
-                              (execute-scroll-intent! app-state @scroll-ref))
+     {:component-did-mount note-position!
+      :component-did-update
+      (fn [_] (execute-scroll-intent! app-state @scroll-ref) (note-position!))
       :reagent-render
       (fn []
         (let [current-messages @messages-atom
@@ -282,6 +309,9 @@
                              (nil? @(r/cursor app-state
                                               [:chat :active-conversation-id])))
               search-term @(r/cursor app-state [:chat :local-search-term])
+              ;; Read so that a new intent updates this component, which is
+              ;; what carries it out
+              _ @(r/cursor app-state [:chat :scroll-intent])
               prefix-match-counts
               (if (seq search-term)
                 (let [escaped (escape-regex search-term)
@@ -298,10 +328,11 @@
                               (filter #(not (:is-user %)))
                               last
                               :id)]
-          [:<>
+          [box {:sx {:position "relative"}}
            [box
             {:ref #(reset! scroll-ref %)
              :on-scroll (fn [e]
+                          (note-position!)
                           (when @(r/cursor app-state [:chat :open?])
                             (swap! app-state assoc-in
                               [:chat :saved-scroll-pos]
@@ -331,4 +362,6 @@
                                                (:context-note message))]
                             [context-divider note])
                           [message-bubble message edit-handler on-fork app-state
-                           global-offset last-ai-id]]))))]]))})))
+                           global-offset last-ai-id]]))))]
+           [jump-to-bottom-button away-from-bottom?
+            #(chat-utils/scroll-to-bottom! @scroll-ref "smooth")]]))})))
