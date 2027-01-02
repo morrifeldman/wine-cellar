@@ -98,6 +98,8 @@
           (when (:purveyor wine) (str "\n  Shop: " (:purveyor wine)))
           (when (:purchase_date wine)
             (str "\n  Purchase Date: " (:purchase_date wine)))
+          (when (:purchase_notes wine)
+            (str "\n  Purchase Notes: " (:purchase_notes wine)))
           (when (and include-drinking-window?
                      (or (:drink_from_year wine) (:drink_until_year wine)))
             (str "\n  Drinking Window: " (or (:drink_from_year wine) "?")

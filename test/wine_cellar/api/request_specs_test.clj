@@ -25,6 +25,26 @@
         (is (= 400 status))
         (is (re-find #"adjustment" (:details body)))))))
 
+(deftest a-gift-has-purchase-notes-and-no-shop
+  (let [id (new-wine!)
+        url (str "/api/wines/by-id/" id)
+        listed (fn []
+                 (->> (ts/request :get "/api/wines/list")
+                      :body
+                      (filter #(= id (:id %)))
+                      first))]
+    (is (= 200
+           (:status (ts/request :put
+                                url
+                                {:price nil
+                                 :purveyor nil
+                                 :purchase_date nil
+                                 :purchase_notes "Gift from Ana"}))))
+    (is (= "Gift from Ana" (:purchase_notes (listed))))
+    (testing "notes can be cleared"
+      (is (= 200 (:status (ts/request :put url {:purchase_notes nil}))))
+      (is (nil? (:purchase_notes (listed)))))))
+
 (deftest conversation-message-body
   (let [{conversation :body}
         (ts/request :post "/api/conversations" {:provider "anthropic"})

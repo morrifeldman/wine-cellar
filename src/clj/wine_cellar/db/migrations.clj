@@ -186,7 +186,11 @@
       "AND NOT EXISTS (SELECT 1 FROM wines w "
       "JOIN inventory_history o ON o.wine_id = w.id AND o.reason = 'coravin_pour' "
       "WHERE w.id = h.wine_id AND o.id < h.id "
-      "AND o.occurred_at = w.open_bottle_opened_at::timestamp));"]}}])
+      "AND o.occurred_at = w.open_bottle_opened_at::timestamp));"]}}
+   {:id "0024-wines-purchase-notes"
+    :sql
+    {:raw
+     ["ALTER TABLE wines ADD COLUMN IF NOT EXISTS purchase_notes text;"]}}])
 
 (def ^:private create-migrations-table
   {:create-table [:schema_migrations :if-not-exists]

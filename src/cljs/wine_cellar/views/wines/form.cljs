@@ -116,7 +116,8 @@
 
 ;; The free-text fields each read their own cursor, so typing re-renders just
 ;; that field; the rest of the form renders from :new-wine without them
-(def ^:private text-keys [:producer :name :tasting_window_commentary :location])
+(def ^:private text-keys
+  [:producer :name :tasting_window_commentary :location :purchase_notes])
 
 (defn- wine-without-text
   [app-state]
@@ -424,6 +425,13 @@
        {:label "Purchase date"
         :value (:purchase_date new-wine)
         :on-change #(swap! app-state assoc-in [:new-wine :purchase_date] %)}]]
+     [form-row
+      [wine-text-field app-state :purchase_notes
+       {:label "Purchase notes"
+        :placeholder "Who helped you, who a gift was from..."
+        :multiline true
+        :min-rows 2
+        :max-rows 8}]]
      ;; Form actions
      [form-actions
       {:submit-text "Add Wine"

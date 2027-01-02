@@ -43,7 +43,8 @@
 (s/def ::ai_summary (s/nilable string?))
 (s/def ::closure_type (s/nilable (set common/closure-types)))
 (s/def ::bottle_format (s/nilable (set common/bottle-formats)))
-(s/def ::purveyor string?)
+(s/def ::purveyor (s/nilable string?))
+(s/def ::purchase_notes (s/nilable string?))
 (s/def ::is_external boolean?)
 (s/def ::source (s/nilable string?))
 (s/def ::wset_data (s/nilable map?))
@@ -214,9 +215,9 @@
   [::producer ::name ::country ::region ::appellation ::appellation_tier
    ::classification ::vineyard ::designation ::vintage ::style ::location
    ::quantity ::original_quantity ::price ::purveyor ::purchase_date
-   ::label_image ::label_thumbnail ::back_label_image ::drink_from_year
-   ::drink_until_year ::alcohol_percentage ::disgorgement_year ::dosage
-   ::tasting_window_commentary ::verified ::ai_summary ::closure_type
+   ::purchase_notes ::label_image ::label_thumbnail ::back_label_image
+   ::drink_from_year ::drink_until_year ::alcohol_percentage ::disgorgement_year
+   ::dosage ::tasting_window_commentary ::verified ::ai_summary ::closure_type
    ::bottle_format ::metadata])
 
 (defmacro ^:private optional-keys

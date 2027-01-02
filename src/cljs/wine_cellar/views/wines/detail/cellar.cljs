@@ -14,6 +14,7 @@
             [wine-cellar.views.components.text-field :refer [text-field]]
             [reagent-mui.material.tooltip :refer [tooltip]]
             [reagent-mui.material.autocomplete :refer [autocomplete]]
+            [wine-cellar.views.components.form :refer [bound-text-field]]
             [wine-cellar.views.components.form-dialog :refer [form-dialog]]
             ["@mui/material/TextField" :default TextField]
             [reagent.core :as r]
@@ -167,27 +168,28 @@
       (when @modal-open? [cellar-edit-modal app-state wine modal-open?])])))
 
 (defn- provenance-summary
+  "Price, shop and date in a sentence, or nil when none is known."
   [wine]
   (let [price (:price wine)
         purveyor (when-not (str/blank? (:purveyor wine)) (:purveyor wine))
         date (not-empty (format-date-iso (:purchase_date wine)))
         price-str (when price (str "$" (gstring/format "%.2f" price)))]
-    (if (and (nil? price-str) (nil? purveyor) (nil? date))
-      "Add purchase details"
-      (str/join
-       " "
-       (filter identity
-               [(when price-str (str "Paid " price-str))
-                (when purveyor
-                  (if price-str (str "from " purveyor) (str "From " purveyor)))
-                (when date (str "on " date))])))))
+    (not-empty (str/join " "
+                         (filter identity
+                                 [(when price-str (str "Paid " price-str))
+                                  (when purveyor
+                                    (if price-str
+                                      (str "from " purveyor)
+                                      (str "From " purveyor)))
+                                  (when date (str "on " date))])))))
 
 (defn- provenance-edit-modal
   [app-state wine open?]
   (r/with-let
    [price-val (r/atom (when-let [p (:price wine)] (gstring/format "%.2f" p)))
     purveyor-val (r/atom (or (:purveyor wine) "")) date-val
-    (r/atom (format-date-iso (:purchase_date wine)))]
+    (r/atom (format-date-iso (:purchase_date wine))) text-state
+    (r/atom {:notes (:purchase_notes wine)})]
    (let [all-wines @(r/cursor app-state [:wines])
          existing-purveyors (->> all-wines
                                  (map :purveyor)
@@ -204,11 +206,16 @@
                                 (js/parseFloat @price-val))
                         purveyor (when-not (str/blank? @purveyor-val)
                                    @purveyor-val)
-                        date (when-not (str/blank? @date-val) @date-val)]
-                    (api/update-wine
-                     app-state
-                     (:id wine)
-                     {:price price :purveyor purveyor :purchase_date date})
+                        date (when-not (str/blank? @date-val) @date-val)
+                        notes (some-> (:notes @text-state)
+                                      str/trim
+                                      not-empty)]
+                    (api/update-wine app-state
+                                     (:id wine)
+                                     {:price price
+                                      :purveyor purveyor
+                                      :purchase_date date
+                                      :purchase_notes notes})
                     (reset! open? false)))}
       [text-field
        {:value (or @price-val "")
@@ -232,7 +239,16 @@
       [date-input
        {:label "Purchase Date"
         :value @date-val
-        :on-change #(reset! date-val %)}]])))
+        :on-change #(reset! date-val %)}]
+      [bound-text-field text-state [:notes]
+       {:label "Notes"
+        :placeholder "Who helped you, who a gift was from..."
+        :multiline true
+        :min-rows 2
+        :max-rows 8
+        ;; Match the dialog's other fields rather than the form's.
+        :sx {:my 0
+             "& .MuiInputBase-root" {:backgroundColor "transparent" :p 0}}}]])))
 
 (defn wine-provenance-section
   [app-state wine]
@@ -245,5 +261,16 @@
                       :mx -0.5
                       "&:hover" {:bgcolor "action.hover"}}
                  :onClick #(reset! open? true)}
-                [typography {:variant "body1"} (provenance-summary wine)]]
+                (let [summary (provenance-summary wine)
+                      notes (not-empty (:purchase_notes wine))]
+                  [:<>
+                   (when (or summary (not notes))
+                     [typography {:variant "body1"}
+                      (or summary "Add purchase details")])
+                   (when notes
+                     [typography
+                      {:variant "body2"
+                       :sx {:color "text.secondary"
+                            :whiteSpace "pre-wrap"
+                            :overflowWrap "anywhere"}} notes])])]
                (when @open? [provenance-edit-modal app-state wine open?])]))

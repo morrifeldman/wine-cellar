@@ -36,8 +36,8 @@
            (or (:appellation wine) "") (or (:country wine) "")
            (or (:classification wine) "") (or (:vineyard wine) "")
            (or (:style wine) "") (or (:location wine) "")
-           (or (:purveyor wine) "") (or (:tasting_window_commentary wine) "")
-           (or (:ai_summary wine) "")]
+           (or (:purveyor wine) "") (or (:purchase_notes wine) "")
+           (or (:tasting_window_commentary wine) "") (or (:ai_summary wine) "")]
           ;; Combine text fields with variety names
           all-searchable (concat searchable-fields variety-names)]
       (some #(str/includes? (normalize-text %) search-normalized)

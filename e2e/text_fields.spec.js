@@ -89,6 +89,7 @@ test('add-wine form', async ({ page }) => {
   await expect(location).toHaveAttribute('aria-invalid', 'false');
 
   await page.getByLabel('Drinking window notes').fill('Drink soon.');
+  await page.getByLabel('Purchase notes').fill(' Gift from Ana ');
   await page.getByLabel(/Quantity/).fill('2');
   await page.getByRole('button', { name: 'Add Wine' }).click();
 
@@ -96,9 +97,27 @@ test('add-wine form', async ({ page }) => {
   await expect.poll(() => sql(`select producer, name, location, tasting_window_commentary
       from wines where producer like '${TAG}%'`))
     .toContain(`"${TAG} Producer"`);
-  const saved = sql(`select producer, name, location from wines where producer like '${TAG}%'`);
+  const saved = sql(`select producer, name, location, purchase_notes from wines where producer like '${TAG}%'`);
   expect(saved).toContain(`:name "${TAG} Cuvee"`);
   expect(saved).toContain(':location "B3"');
+  expect(saved).toContain(':purchase_notes "Gift from Ana"');
+});
+
+test('purchase notes on a gift, with no shop or price', async ({ page }) => {
+  await open(page, `/wine/${wineId}`);
+  await page.getByText('Add purchase details').click();
+  const notes = page.getByLabel('Notes', { exact: true });
+  await notes.click();
+  await startRenderCount(page);
+  await page.keyboard.type('Gift from Ana', { delay: 20 });
+  await page.waitForTimeout(300);
+  expect(rendered(await renderCounts(page), /provenance/)).toEqual([]);
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByText('Gift from Ana')).toBeVisible();
+  await expect(page.getByText('Add purchase details')).toHaveCount(0);
+  await expect.poll(() => sql(`select purchase_notes from wines where id = ${wineId}`))
+    .toContain('"Gift from Ana"');
 });
 
 test('recipe form', async ({ page }) => {
